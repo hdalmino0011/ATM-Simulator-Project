@@ -184,6 +184,28 @@ input {
   transition: transform 750ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.carousel-track-auto {
+  animation: atm-welcome-slide 20s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes atm-welcome-slide {
+  0%, 20% {
+    transform: translateX(0%);
+  }
+  25%, 45% {
+    transform: translateX(-25%);
+  }
+  50%, 70% {
+    transform: translateX(-50%);
+  }
+  75%, 95% {
+    transform: translateX(-75%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
 .carousel-slide {
   width: 25%;
   height: 100%;

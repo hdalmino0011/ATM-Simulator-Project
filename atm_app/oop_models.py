@@ -31,13 +31,20 @@ def mask_account_number(acc_num):
     return ("*" * (len(s) - 4)) + s[-4:]
 
 
+def mask_holder_name(name):
+    parts = str(name or "").strip().split()
+    if not parts:
+        return "Protected"
+    return " ".join((p[0] + ("*" * max(2, len(p) - 1))) for p in parts)
+
+
 def generate_terminal_id():
     return f"EB-ATM-{random.randint(1040, 9899)}"
 
 
 def generate_auth_code():
     chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    return "".join(random.choice(chars) for _ in range(6))
+    return "AUTH-" + "".join(random.choice(chars) for _ in range(5))
 
 
 class Transaction:
@@ -163,12 +170,16 @@ class Account:
         self._balance = round(self._balance + amount, 2)
         return self._record_transaction("Deposit", amount, 0.0)
 
-    def withdraw(self, raw_amount, extra_fee=0.0):
+    def validate_withdrawal(self, raw_amount, extra_fee=0.0):
         amount = self.parse_positive_amount(raw_amount, "Withdrawal")
         total_fee = round(float(extra_fee), 2)
         total_deduction = round(amount + total_fee, 2)
         if total_deduction > self._balance:
             raise InsufficientFundsError("Withdrawal rejected: Insufficient funds.")
+        return amount, total_fee, total_deduction
+
+    def withdraw(self, raw_amount, extra_fee=0.0):
+        amount, total_fee, total_deduction = self.validate_withdrawal(raw_amount, extra_fee)
         self._balance = round(self._balance - total_deduction, 2)
         return self._record_transaction("Withdrawal", amount, total_fee)
 
@@ -210,7 +221,7 @@ class SavingsAccount(Account):
         avail = max(0.0, round(self._balance - self.MAINTAINING_BALANCE, 2))
         return min(avail, self.WITHDRAWAL_LIMIT)
 
-    def withdraw(self, raw_amount, extra_fee=0.0):
+    def validate_withdrawal(self, raw_amount, extra_fee=0.0):
         amount = self.parse_positive_amount(raw_amount, "Withdrawal")
         if amount > self.WITHDRAWAL_LIMIT:
             raise WithdrawalLimitError(
@@ -227,7 +238,11 @@ class SavingsAccount(Account):
             raise MaintainingBalanceError(
                 f"Withdrawal rejected: PHP {self.MAINTAINING_BALANCE:,.2f} maintaining balance required."
             )
-        self._balance = projected
+        return amount, total_fee, total_deduction
+
+    def withdraw(self, raw_amount, extra_fee=0.0):
+        amount, total_fee, total_deduction = self.validate_withdrawal(raw_amount, extra_fee)
+        self._balance = round(self._balance - total_deduction, 2)
         return self._record_transaction("Withdrawal", amount, total_fee)
 
 
@@ -244,7 +259,7 @@ class CheckingAccount(Account):
             return 0.0
         return min(round(self._balance - self.WITHDRAWAL_FEE, 2), self.WITHDRAWAL_LIMIT)
 
-    def withdraw(self, raw_amount, extra_fee=0.0):
+    def validate_withdrawal(self, raw_amount, extra_fee=0.0):
         amount = self.parse_positive_amount(raw_amount, "Withdrawal")
         if amount > self.WITHDRAWAL_LIMIT:
             raise WithdrawalLimitError(
@@ -256,6 +271,10 @@ class CheckingAccount(Account):
             raise InsufficientFundsError(
                 f"Withdrawal rejected: Insufficient funds to cover withdrawal plus PHP {total_fee:,.2f} total fee."
             )
+        return amount, total_fee, total_deduction
+
+    def withdraw(self, raw_amount, extra_fee=0.0):
+        amount, total_fee, total_deduction = self.validate_withdrawal(raw_amount, extra_fee)
         self._balance = round(self._balance - total_deduction, 2)
         return self._record_transaction("Withdrawal", amount, total_fee)
 
@@ -270,6 +289,10 @@ class ATMService:
         "local_debit": {
             "id": "local_debit",
             "title": "ExpressBank Everyday Debit",
+            "issuer": "ExpressBank",
+            "card_kind": "Debit Card",
+            "theme": "card-theme-local-debit",
+            "valid_thru": "08/29",
             "type": "local",
             "bin": "421900",
             "full_pan": "4219 0010 0000 0248",
@@ -282,6 +305,10 @@ class ATMService:
         "local_gold": {
             "id": "local_gold",
             "title": "MetroGold Premier Credit",
+            "issuer": "MetroGold Bank",
+            "card_kind": "Premier Credit Card",
+            "theme": "card-theme-local-gold",
+            "valid_thru": "11/28",
             "type": "local",
             "bin": "542810",
             "full_pan": "5428 1020 0000 0519",
@@ -294,6 +321,10 @@ class ATMService:
         "intl_platinum": {
             "id": "intl_platinum",
             "title": "GlobalPass Platinum Travel",
+            "issuer": "GlobalPass Bank",
+            "card_kind": "Platinum Travel Card",
+            "theme": "card-theme-intl-platinum",
+            "valid_thru": "04/30",
             "type": "international",
             "bin": "453288",
             "full_pan": "4532 8830 0000 1234",
@@ -306,6 +337,10 @@ class ATMService:
         "intl_silver": {
             "id": "intl_silver",
             "title": "CitiReach Classic ATM",
+            "issuer": "CitiReach Bank",
+            "card_kind": "Classic ATM Card",
+            "theme": "card-theme-intl-silver",
+            "valid_thru": "09/29",
             "type": "international",
             "bin": "529104",
             "full_pan": "5291 0440 0000 5678",
@@ -317,15 +352,13 @@ class ATMService:
         },
     }
 
-    def __init__(self, accounts=None, active_type="savings", logged_in_card="100000248", selected_card_id="local_debit"):
-        if accounts:
-            self.accounts = accounts
-        else:
-            self.accounts = self._create_predefined_accounts()
+    def __init__(self, accounts=None, active_type="savings", logged_in_card=None, selected_card_id=None, terminal_id=None):
+        self.accounts = accounts if accounts else self._create_predefined_accounts()
         self.active_type = active_type if active_type in ("savings", "checking") else "savings"
-        self.logged_in_card = logged_in_card if logged_in_card in self.accounts else "100000248"
-        self.selected_card_id = selected_card_id if selected_card_id in self.CARD_CATALOG else "local_debit"
-        self.current_account = self.accounts[self.logged_in_card][self.active_type]
+        self.logged_in_card = logged_in_card if (logged_in_card in self.accounts) else None
+        self.selected_card_id = selected_card_id if (selected_card_id in self.CARD_CATALOG) else None
+        self.terminal_id = terminal_id or generate_terminal_id()
+        self.current_account = self.accounts[self.logged_in_card][self.active_type] if self.logged_in_card else None
 
     @staticmethod
     def _create_predefined_accounts():
@@ -357,12 +390,40 @@ class ATMService:
         }
 
     def get_active_card_profile(self):
-        return self.CARD_CATALOG.get(self.selected_card_id, self.CARD_CATALOG["local_debit"])
+        if self.selected_card_id and self.selected_card_id in self.CARD_CATALOG:
+            return self.CARD_CATALOG[self.selected_card_id]
+        return self.CARD_CATALOG["local_debit"]
+
+    def get_card_display_list(self):
+        is_logged = bool(self.logged_in_card)
+        cards = []
+        for cid in ("local_debit", "local_gold", "intl_platinum", "intl_silver"):
+            c = dict(self.CARD_CATALOG[cid])
+            c["display_pan"] = c["masked_pan"] if is_logged else c["full_pan"]
+            c["display_account"] = mask_account_number(c["account_number"]) if is_logged else c["account_number"]
+            c["is_selected"] = cid == self.selected_card_id
+            cards.append(c)
+        return cards
+
+    def get_detected_card_profile(self):
+        card = dict(self.get_active_card_profile())
+        card["masked_holder"] = mask_holder_name(card["holder_name"])
+        card["masked_account"] = mask_account_number(card["account_number"])
+        card["classification"] = "International Card" if card["type"] == "international" else "Local Card"
+        if card["type"] == "international":
+            card["wd_fee_label"] = "$3.50 (₱203) or 1.75%"
+            card["fx_fee_label"] = "3.00% FX Conversion"
+        else:
+            card["wd_fee_label"] = f"₱ {card['local_bank_fee']:,.2f}"
+            card["fx_fee_label"] = "0.00% (PHP Local)"
+        return card
 
     def compute_network_fees(self, amount, card_id=None):
-        cid = card_id or self.selected_card_id
+        cid = card_id or self.selected_card_id or "local_debit"
         card = self.CARD_CATALOG.get(cid, self.CARD_CATALOG["local_debit"])
         amt = round(float(amount), 2) if amount else 0.0
+        if amt < 0:
+            amt = 0.0
         if card["type"] == "international":
             usd_min_php = round(self.INTL_USD_FEE * self.USD_EXCHANGE_RATE, 2)
             pct_php = round(amt * self.INTL_PCT_FEE, 2)
@@ -382,6 +443,35 @@ class ATMService:
             "intl_withdrawal_fee": 0.00,
             "fx_conversion_fee": 0.00,
             "total_network_fee": local_fee,
+        }
+
+    def compute_fees(self, raw_amount, action_name="withdraw"):
+        card = self.get_active_card_profile()
+        acc = self.current_account
+        acct_fee = round(acc.WITHDRAWAL_FEE, 2) if (acc and action_name == "withdraw") else 0.00
+        if action_name != "withdraw":
+            return {
+                "card_type": card["type"],
+                "account_fee": 0.00,
+                "local_bank_fee": 0.00,
+                "intl_withdrawal_fee": 0.00,
+                "fx_conversion_fee": 0.00,
+                "network_fee": 0.00,
+                "total_fee": 0.00,
+            }
+        try:
+            amt = float(str(raw_amount).replace(",", "").strip()) if raw_amount else 0.0
+        except (ValueError, TypeError):
+            amt = 0.0
+        net = self.compute_network_fees(amt)
+        return {
+            "card_type": net["card_type"],
+            "account_fee": acct_fee,
+            "local_bank_fee": net["local_bank_fee"],
+            "intl_withdrawal_fee": net["intl_withdrawal_fee"],
+            "fx_conversion_fee": net["fx_conversion_fee"],
+            "network_fee": net["total_network_fee"],
+            "total_fee": round(acct_fee + net["total_network_fee"], 2),
         }
 
     def login(self, raw_acc, raw_pin, card_id=None):
@@ -426,21 +516,64 @@ class ATMService:
         self.current_account = user_accounts["savings"]
         return self.current_account
 
+    def logout(self):
+        self.logged_in_card = None
+        self.selected_card_id = None
+        self.current_account = None
+        self.active_type = "savings"
+
     def select_account_type(self, kind):
-        if kind == "checking":
-            self.active_type = "checking"
-        else:
-            self.active_type = "savings"
+        if not self.logged_in_card:
+            raise ATMTransactionError("Please sign in first.")
+        self.active_type = "checking" if kind == "checking" else "savings"
         self.current_account = self.accounts[self.logged_in_card][self.active_type]
         return self.current_account
 
+    def validate_cash_action(self, action_name, raw_amount):
+        if not self.current_account:
+            raise ATMTransactionError("Please sign in first.")
+        if action_name == "withdraw":
+            fee_info = self.compute_fees(raw_amount, "withdraw")
+            amount, _tf, _td = self.current_account.validate_withdrawal(raw_amount, extra_fee=fee_info["network_fee"])
+            return amount, fee_info
+        amount = Account.parse_positive_amount(raw_amount, "Deposit")
+        fee_info = self.compute_fees(amount, "deposit")
+        return amount, fee_info
+
     def perform_deposit(self, raw_amount):
+        if not self.current_account:
+            raise ATMTransactionError("Please sign in first.")
         return self.current_account.deposit(raw_amount)
 
     def perform_withdrawal(self, raw_amount):
+        if not self.current_account:
+            raise ATMTransactionError("Please sign in first.")
         amount = Account.parse_positive_amount(raw_amount, "Withdrawal")
         fee_info = self.compute_network_fees(amount)
         return self.current_account.withdraw(amount, extra_fee=fee_info["total_network_fee"])
+
+    def build_receipt(self, tx_type_label, action_name, amount, fee_info, ref_id):
+        card = self.get_active_card_profile()
+        acc = self.current_account
+        total_debited = round(amount + fee_info["total_fee"], 2) if action_name == "withdraw" else round(amount, 2)
+        return {
+            "terminal_id": self.terminal_id,
+            "datetime": datetime.now().strftime("%b %d, %Y %I:%M %p"),
+            "card_pan": card["masked_pan"],
+            "card_type": "International Card" if card["type"] == "international" else "Local Card",
+            "acct_type": acc.account_type,
+            "tx_type": tx_type_label,
+            "amount": amount,
+            "account_fee": fee_info["account_fee"],
+            "local_bank_fee": fee_info["local_bank_fee"],
+            "intl_withdrawal_fee": fee_info["intl_withdrawal_fee"],
+            "fx_conversion_fee": fee_info["fx_conversion_fee"],
+            "is_intl": fee_info["card_type"] == "international",
+            "total_debited": total_debited,
+            "avail_balance": acc.balance,
+            "auth_code": generate_auth_code(),
+            "ref_id": ref_id,
+        }
 
     def to_session_data(self):
         serialized = {}
@@ -453,6 +586,7 @@ class ATMService:
             "active_type": self.active_type,
             "logged_in_card": self.logged_in_card,
             "selected_card_id": self.selected_card_id,
+            "terminal_id": self.terminal_id,
             "accounts": serialized,
         }
 
@@ -466,17 +600,20 @@ class ATMService:
                 return cls()
             s_data = pair["savings"]
             c_data = pair["checking"]
-            s_txs = [Transaction.from_dict(t) for t in s_data.get("transactions", [])]
-            c_txs = [Transaction.from_dict(t) for t in c_data.get("transactions", [])]
             if "pin" not in s_data or "pin" not in c_data:
                 return cls()
+            s_txs = [Transaction.from_dict(t) for t in s_data.get("transactions", [])]
+            c_txs = [Transaction.from_dict(t) for t in c_data.get("transactions", [])]
             rebuilt[card_num] = {
                 "savings": SavingsAccount(s_data["account_number"], s_data["holder_name"], s_data["pin"], s_data["balance"], s_txs),
                 "checking": CheckingAccount(c_data["account_number"], c_data["holder_name"], c_data["pin"], c_data["balance"], c_txs),
             }
+        if not all(k in rebuilt for k in ("100000248", "200000519", "300000814", "400000932")):
+            return cls()
         return cls(
             accounts=rebuilt,
             active_type=data.get("active_type", "savings"),
-            logged_in_card=data.get("logged_in_card", "100000248"),
-            selected_card_id=data.get("selected_card_id", "local_debit"),
+            logged_in_card=data.get("logged_in_card"),
+            selected_card_id=data.get("selected_card_id"),
+            terminal_id=data.get("terminal_id"),
         )

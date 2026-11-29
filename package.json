@@ -5,9 +5,9 @@
   "scripts": {
     "dev": "python3 -m http.server 3000 --bind 0.0.0.0",
     "start": "python3 -m http.server 3000 --bind 0.0.0.0 --directory dist",
-    "build": "python3 -m py_compile manage.py atm_app/oop_models.py atm_app/views.py atm_app/urls.py && python3 -c \"import os, shutil; os.makedirs('dist', exist_ok=True); shutil.copy('index.html', 'dist/index.html'); shutil.copy('style.css', 'dist/style.css')\"",
+    "build": "python3 -B -m py_compile manage.py atm_project/settings.py atm_project/urls.py atm_project/wsgi.py atm_app/oop_models.py atm_app/urls.py atm_app/views.py && python3 -B -c \"import os, shutil; os.makedirs('dist', exist_ok=True); shutil.copy('index.html', 'dist/index.html'); shutil.copy('style.css', 'dist/style.css')\"",
     "preview": "python3 -m http.server 3000 --bind 0.0.0.0 --directory dist",
     "clean": "rm -rf dist",
-    "lint": "python3 -m py_compile manage.py atm_app/oop_models.py atm_app/views.py atm_app/urls.py"
+    "lint": "python3 -B -m py_compile manage.py atm_project/settings.py atm_project/urls.py atm_project/wsgi.py atm_app/oop_models.py atm_app/urls.py atm_app/views.py"
   }
 }

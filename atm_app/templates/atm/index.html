@@ -1,5 +1,4 @@
 {% load static %}
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -7,18 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ExpressBank ATM Simulator</title>
   <meta name="description" content="ExpressBank ATM Simulator" />
-  <meta property="og:title" content="ExpressBank ATM Simulator" />
-  <meta property="og:description" content="ExpressBank ATM Simulator" />
-  <meta property="og:type" content="website" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="{% static 'style.css' %}" />
-  <script src="https://cdn.jsdelivr.net/npm/brython@3.12.4/brython.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/brython@3.12.4/brython_stdlib.js"></script>
+  <link rel="stylesheet" href="{% static 'atm/style.css' %}" />
 </head>
-<body onload="brython(1)">
+<body>
 
   <div class="atm-kiosk-shell">
 
@@ -32,31 +22,39 @@
         </span>
         <span>ExpressBank Automated Teller Terminal</span>
       </div>
-      <div id="fascia-terminal-label" class="fascia-meta tabular-nums">Terminal EB-ATM-4820 · 24/7 Self-Service</div>
+      <div class="fascia-meta tabular-nums">Terminal {{ terminal_id }} · 24/7 Self-Service</div>
     </header>
 
     <main class="atm-monitor-stage">
       <div class="atm-screen-bezel">
         <div class="atm-screen-display">
 
-          <div id="atm-header-bar" class="atm-screen-header hidden">
+          {% if is_logged_in and active_account %}
+          <div class="atm-screen-header">
             <div>
-              <h2 id="atm-holder-name" class="screen-holder-title">Hanz Dalmino</h2>
-              <p id="atm-account-meta" class="screen-holder-meta">Local Card · **** **** **** 0248</p>
+              <h2 class="screen-holder-title">{{ active_account.holder_name }}</h2>
+              <p class="screen-holder-meta">
+                {% if active_card.type == "international" %}International Card{% else %}Local Card{% endif %} · {{ active_card.masked_pan }} · {{ active_account.masked_account_number }}
+              </p>
             </div>
-            <button type="button" id="btn-logout" class="btn-screen-danger">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                <polyline points="16 17 21 12 16 7"></polyline>
-                <line x1="21" y1="12" x2="9" y2="12"></line>
-              </svg>
-              Exit ATM
-            </button>
+            <form method="post" action="{% url 'logout' %}">
+              {% csrf_token %}
+              <button type="submit" class="btn-screen-danger">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                  <polyline points="16 17 21 12 16 7"></polyline>
+                  <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+                Exit ATM
+              </button>
+            </form>
           </div>
+          {% endif %}
 
-          <section id="screen-welcome" class="welcome-screen">
+          {% if screen == "welcome" %}
+          <section class="welcome-screen">
             <div class="welcome-carousel-layer">
-              <div id="welcome-carousel-track" class="carousel-track">
+              <div class="carousel-track carousel-track-auto">
                 <div class="carousel-slide carousel-slide-1">
                   <p class="carousel-banner-text">Fast, Secure, and Reliable Transactions</p>
                 </div>
@@ -77,299 +75,371 @@
               <p class="welcome-subheadline">Please insert your card or enter account details to begin your transaction.</p>
 
               <div class="welcome-actions">
-                <button type="button" id="btn-welcome-select-card" class="btn-screen-primary">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-                    <line x1="2" y1="10" x2="22" y2="10"></line>
-                  </svg>
-                  Insert / Select Card
-                </button>
-                <button type="button" id="btn-welcome-manual" class="btn-screen-secondary">
-                  Enter Account Details Manually
-                </button>
+                <form method="post" action="{% url 'navigate' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="target" value="open_card_modal" />
+                  <button type="submit" class="btn-screen-primary">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                      <line x1="2" y1="10" x2="22" y2="10"></line>
+                    </svg>
+                    Insert / Select Card
+                  </button>
+                </form>
+                <form method="post" action="{% url 'navigate' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="target" value="manual_login" />
+                  <button type="submit" class="btn-screen-secondary">
+                    Enter Account Details Manually
+                  </button>
+                </form>
               </div>
-            </div>
-
-            <div class="carousel-indicators">
-              <button type="button" class="carousel-bar active" data-slide="0" aria-label="Slide 1"></button>
-              <button type="button" class="carousel-bar" data-slide="1" aria-label="Slide 2"></button>
-              <button type="button" class="carousel-bar" data-slide="2" aria-label="Slide 3"></button>
-              <button type="button" class="carousel-bar" data-slide="3" aria-label="Slide 4"></button>
             </div>
           </section>
 
-          <section id="screen-card-pin" class="hidden">
+          {% elif screen == "card_pin" %}
+          <section>
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; gap: 1rem;">
               <div>
                 <h2 class="screen-section-heading">Card Detected</h2>
-                <p id="detected-card-subtitle" class="screen-section-sub" style="margin-bottom: 0;">Review detected network fees and enter your PIN</p>
+                <p class="screen-section-sub" style="margin-bottom: 0;">
+                  {% if detected_card.type == "international" %}International card detected — foreign network and FX fees apply{% else %}Local card detected — review applicable fees and enter your PIN{% endif %}
+                </p>
               </div>
-              <button type="button" id="btn-card-pin-cancel" class="btn-screen-secondary">Cancel</button>
+              <form method="post" action="{% url 'navigate' %}">
+                {% csrf_token %}
+                <input type="hidden" name="target" value="welcome" />
+                <button type="submit" class="btn-screen-secondary">Cancel</button>
+              </form>
             </div>
 
             <div class="card-detected-grid">
               <div class="detected-summary-box">
                 <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.25rem;">Detected Card Profile</div>
-                <div id="det-card-title" style="font-size: 1.12rem; font-weight: 700; color: #0f172a;">ExpressBank Everyday Debit</div>
-                <div id="det-card-meta" style="font-size: 0.84rem; color: #0284c7; margin-top: 0.2rem;">
-                  Local Card · BancNet · BIN 421900
+                <div style="font-size: 1.12rem; font-weight: 700; color: #0f172a;">{{ detected_card.title }}</div>
+                <div style="font-size: 0.84rem; color: #0284c7; margin-top: 0.2rem;">
+                  {{ detected_card.classification }} · {{ detected_card.network }} · BIN {{ detected_card.bin }}
                 </div>
 
                 <div class="fee-preview-panel" style="margin-top: 1rem;">
                   <div class="fee-preview-row">
                     <span>Cardholder</span>
-                    <span id="det-card-holder" style="font-weight: 600;">H*** D******</span>
+                    <span style="font-weight: 600;">{{ detected_card.masked_holder }}</span>
                   </div>
                   <div class="fee-preview-row">
                     <span>Account Number</span>
-                    <span id="det-card-account" class="tabular-nums">*****0248</span>
+                    <span class="tabular-nums">{{ detected_card.masked_account }}</span>
                   </div>
                   <div class="fee-preview-row">
                     <span>Card Number</span>
-                    <span id="det-card-pan" class="tabular-nums">**** **** **** 0248</span>
+                    <span class="tabular-nums">{{ detected_card.masked_pan }}</span>
                   </div>
                   <div class="fee-preview-row">
                     <span>Classification</span>
-                    <span id="det-card-classification" style="font-weight: 600;">Local Card</span>
+                    <span style="font-weight: 600;">{{ detected_card.classification }}</span>
                   </div>
                   <div class="fee-preview-row">
                     <span>Withdrawal Fee</span>
-                    <span id="det-card-wd-fee" class="tabular-nums">₱ 0.00</span>
+                    <span class="tabular-nums">{{ detected_card.wd_fee_label }}</span>
                   </div>
                   <div class="fee-preview-row">
                     <span>FX Conversion Fee</span>
-                    <span id="det-card-fx-fee" class="tabular-nums">0.00%</span>
+                    <span class="tabular-nums">{{ detected_card.fx_fee_label }}</span>
                   </div>
                 </div>
               </div>
 
               <div>
-                <div id="card-pin-error" class="feedback-banner error hidden">
+                {% if error_message %}
+                <div class="feedback-banner error">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;">
                     <circle cx="12" cy="12" r="10"></circle>
                     <line x1="12" y1="8" x2="12" y2="12"></line>
                     <line x1="12" y1="16" x2="12.01" y2="16"></line>
                   </svg>
-                  <div id="card-pin-error-msg"></div>
+                  <div>{{ error_message }}</div>
                 </div>
+                {% endif %}
 
-                <div class="form-group">
-                  <label class="form-label" for="input-card-pin">Enter PIN Code</label>
-                  <input id="input-card-pin" type="password" inputmode="numeric" maxlength="8" class="form-input tabular-nums" placeholder="Enter PIN here" autocomplete="off" />
-                  <p class="form-hint">Enter your 6-digit PIN, or press Enter if your PIN has fewer than 6 digits.</p>
-                </div>
+                <form method="post" action="{% url 'login' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="card_id" value="{{ detected_card.id }}" />
+                  <div class="form-group">
+                    <label class="form-label" for="input-card-pin">Enter PIN Code</label>
+                    <input id="input-card-pin" name="pin_code" type="password" inputmode="numeric" maxlength="8" class="form-input tabular-nums" placeholder="Enter PIN here" autocomplete="off" autofocus />
+                    <p class="form-hint">Enter your 6-digit PIN, or press Enter if your PIN has fewer than 6 digits.</p>
+                  </div>
+                  <div style="display: flex; gap: 0.75rem; margin-top: 1.15rem;">
+                    <button type="submit" class="btn-screen-primary" style="flex: 1;">Enter ATM</button>
+                  </div>
+                </form>
 
-                <div style="display: flex; gap: 0.75rem; margin-top: 1.15rem;">
-                  <button type="button" id="btn-card-login" class="btn-screen-primary" style="flex: 1;">
-                    Enter ATM
-                  </button>
-                  <button type="button" id="btn-switch-card-in-pin" class="btn-screen-secondary">
-                    Change Card
-                  </button>
-                </div>
+                <form method="post" action="{% url 'navigate' %}" style="margin-top: 0.65rem;">
+                  {% csrf_token %}
+                  <input type="hidden" name="target" value="open_card_modal" />
+                  <button type="submit" class="btn-screen-secondary" style="width: 100%;">Change Card</button>
+                </form>
               </div>
             </div>
           </section>
 
-          <section id="screen-manual-login" class="hidden">
+          {% elif screen == "manual_login" %}
+          <section>
             <div class="screen-form-box">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.1rem; gap: 1rem;">
                 <div>
                   <h2 class="screen-section-heading">Account Sign In</h2>
                   <p class="screen-section-sub" style="margin-bottom: 0;">Enter your Account Number and PIN Code</p>
                 </div>
-                <button type="button" id="btn-manual-back" class="btn-screen-secondary">Back</button>
+                <form method="post" action="{% url 'navigate' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="target" value="welcome" />
+                  <button type="submit" class="btn-screen-secondary">Back</button>
+                </form>
               </div>
 
-              <div id="login-error" class="feedback-banner error hidden">
+              {% if error_message %}
+              <div class="feedback-banner error">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;">
                   <circle cx="12" cy="12" r="10"></circle>
                   <line x1="12" y1="8" x2="12" y2="12"></line>
                   <line x1="12" y1="16" x2="12.01" y2="16"></line>
                 </svg>
-                <div id="login-error-msg"></div>
+                <div>{{ error_message }}</div>
               </div>
+              {% endif %}
 
-              <div class="form-group">
-                <label class="form-label" for="input-account-number">Account Number</label>
-                <input id="input-account-number" type="text" class="form-input tabular-nums" placeholder="Enter Account Number (At least 9 digits)" autocomplete="off" />
-              </div>
+              <form method="post" action="{% url 'login' %}">
+                {% csrf_token %}
+                <div class="form-group">
+                  <label class="form-label" for="input-account-number">Account Number</label>
+                  <input id="input-account-number" name="account_number" type="text" class="form-input tabular-nums" placeholder="Enter Account Number (At least 9 digits)" autocomplete="off" autofocus />
+                </div>
 
-              <div class="form-group">
-                <label class="form-label" for="input-pin-code">PIN Code</label>
-                <input id="input-pin-code" type="password" inputmode="numeric" maxlength="8" class="form-input tabular-nums" placeholder="Enter PIN here" autocomplete="off" />
-                <p class="form-hint">Enter your 6-digit PIN, or press Enter if your PIN has fewer than 6 digits.</p>
-              </div>
+                <div class="form-group">
+                  <label class="form-label" for="input-pin-code">PIN Code</label>
+                  <input id="input-pin-code" name="pin_code" type="password" inputmode="numeric" maxlength="8" class="form-input tabular-nums" placeholder="Enter PIN here" autocomplete="off" />
+                  <p class="form-hint">Enter your 6-digit PIN, or press Enter if your PIN has fewer than 6 digits.</p>
+                </div>
 
-              <button type="button" id="btn-login" class="btn-screen-primary" style="width: 100%; margin-top: 0.4rem;">
-                Enter ATM
-              </button>
+                <button type="submit" class="btn-screen-primary" style="width: 100%; margin-top: 0.4rem;">
+                  Enter ATM
+                </button>
+              </form>
             </div>
           </section>
 
-          <section id="screen-loading" class="center-prompt-box hidden">
-            <div class="spinner-circle"></div>
-            <h2 id="atm-loading-title" class="screen-section-heading">Processing Transaction...</h2>
-            <p id="atm-loading-sub" class="screen-section-sub" style="margin-bottom: 0;">Please wait, do not remove your card</p>
-          </section>
-
-          <section id="screen-menu" class="hidden">
+          {% elif screen == "menu" %}
+          <section>
             <h2 class="screen-section-heading">Select a Transaction</h2>
             <p class="screen-section-sub">Choose an operation to continue</p>
 
             <div class="atm-options-grid">
-              <button type="button" id="opt-withdraw" class="atm-tile-btn">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 15V3"></path>
-                  <polyline points="8 7 12 3 16 7"></polyline>
-                  <rect x="4" y="17" width="16" height="4" rx="1"></rect>
-                </svg>
-                <span class="atm-tile-title">Withdraw</span>
-                <span class="atm-tile-sub">Dispense cash from your account</span>
-              </button>
+              <form method="post" action="{% url 'navigate' %}" style="display: contents;">
+                {% csrf_token %}
+                <input type="hidden" name="target" value="withdraw" />
+                <button type="submit" class="atm-tile-btn">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 15V3"></path>
+                    <polyline points="8 7 12 3 16 7"></polyline>
+                    <rect x="4" y="17" width="16" height="4" rx="1"></rect>
+                  </svg>
+                  <span class="atm-tile-title">Withdraw</span>
+                  <span class="atm-tile-sub">Dispense cash from your account</span>
+                </button>
+              </form>
 
-              <button type="button" id="opt-deposit" class="atm-tile-btn">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 3v12"></path>
-                  <polyline points="8 11 12 15 16 11"></polyline>
-                  <rect x="4" y="17" width="16" height="4" rx="1"></rect>
-                </svg>
-                <span class="atm-tile-title">Deposit</span>
-                <span class="atm-tile-sub">Add funds to your balance</span>
-              </button>
+              <form method="post" action="{% url 'navigate' %}" style="display: contents;">
+                {% csrf_token %}
+                <input type="hidden" name="target" value="deposit" />
+                <button type="submit" class="atm-tile-btn">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3v12"></path>
+                    <polyline points="8 11 12 15 16 11"></polyline>
+                    <rect x="4" y="17" width="16" height="4" rx="1"></rect>
+                  </svg>
+                  <span class="atm-tile-title">Deposit</span>
+                  <span class="atm-tile-sub">Add funds to your balance</span>
+                </button>
+              </form>
 
-              <button type="button" id="opt-inquire" class="atm-tile-btn">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-                  <line x1="2" y1="10" x2="22" y2="10"></line>
-                </svg>
-                <span class="atm-tile-title">Balance Inquiry</span>
-                <span class="atm-tile-sub">Check available funds and limits</span>
-              </button>
+              <form method="post" action="{% url 'navigate' %}" style="display: contents;">
+                {% csrf_token %}
+                <input type="hidden" name="target" value="inquire" />
+                <button type="submit" class="atm-tile-btn">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                    <line x1="2" y1="10" x2="22" y2="10"></line>
+                  </svg>
+                  <span class="atm-tile-title">Balance Inquiry</span>
+                  <span class="atm-tile-sub">Check available funds and limits</span>
+                </button>
+              </form>
 
-              <button type="button" id="opt-history" class="atm-tile-btn">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-                  <line x1="7" y1="9" x2="17" y2="9"></line>
-                  <line x1="7" y1="13" x2="17" y2="13"></line>
-                  <line x1="7" y1="17" x2="13" y2="17"></line>
-                </svg>
-                <span class="atm-tile-title">Transactions</span>
-                <span class="atm-tile-sub">Review active session activity</span>
-              </button>
+              <form method="post" action="{% url 'navigate' %}" style="display: contents;">
+                {% csrf_token %}
+                <input type="hidden" name="target" value="history" />
+                <button type="submit" class="atm-tile-btn">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                    <line x1="7" y1="9" x2="17" y2="9"></line>
+                    <line x1="7" y1="13" x2="17" y2="13"></line>
+                    <line x1="7" y1="17" x2="13" y2="17"></line>
+                  </svg>
+                  <span class="atm-tile-title">Transactions</span>
+                  <span class="atm-tile-sub">Review active session activity</span>
+                </button>
+              </form>
             </div>
           </section>
 
-          <section id="screen-account-type" class="hidden">
+          {% elif screen == "account_type" %}
+          <section>
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; gap: 1rem;">
               <div>
                 <h2 class="screen-section-heading">Select Account Type</h2>
                 <p class="screen-section-sub" style="margin-bottom: 0;">Choose which account to access for this transaction</p>
               </div>
-              <button type="button" id="btn-cancel-acct-type" class="btn-screen-secondary">Cancel</button>
+              <form method="post" action="{% url 'navigate' %}">
+                {% csrf_token %}
+                <input type="hidden" name="target" value="menu" />
+                <button type="submit" class="btn-screen-secondary">Cancel</button>
+              </form>
             </div>
 
             <div class="atm-options-grid">
-              <button type="button" id="btn-choose-savings" class="atm-tile-btn">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                </svg>
-                <span class="atm-tile-title">Savings Account</span>
-                <span class="atm-tile-sub">₱500 Maintaining · ₱20,000 Max Limit · ₱0 Account Fee</span>
-              </button>
+              <form method="post" action="{% url 'select_account' %}" style="display: contents;">
+                {% csrf_token %}
+                <input type="hidden" name="account_type" value="savings" />
+                <button type="submit" class="atm-tile-btn">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                  </svg>
+                  <span class="atm-tile-title">Savings Account</span>
+                  <span class="atm-tile-sub">₱500 Maintaining · ₱20,000 Max Limit · ₱0 Account Fee</span>
+                </button>
+              </form>
 
-              <button type="button" id="btn-choose-checking" class="atm-tile-btn">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-                  <line x1="2" y1="10" x2="22" y2="10"></line>
-                </svg>
-                <span class="atm-tile-title">Checking Account</span>
-                <span class="atm-tile-sub">₱0 Maintaining · ₱50,000 Max Limit · ₱15 Account Fee</span>
-              </button>
+              <form method="post" action="{% url 'select_account' %}" style="display: contents;">
+                {% csrf_token %}
+                <input type="hidden" name="account_type" value="checking" />
+                <button type="submit" class="atm-tile-btn">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                    <line x1="2" y1="10" x2="22" y2="10"></line>
+                  </svg>
+                  <span class="atm-tile-title">Checking Account</span>
+                  <span class="atm-tile-sub">₱0 Maintaining · ₱50,000 Max Limit · ₱15 Account Fee</span>
+                </button>
+              </form>
             </div>
           </section>
 
-          <section id="screen-cash" class="hidden">
+          {% elif screen == "cash" %}
+          <section>
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; gap: 1rem;">
               <div>
-                <h2 id="cash-screen-title" class="screen-section-heading">Withdraw Cash</h2>
-                <p id="cash-screen-sub" class="screen-section-sub" style="margin-bottom: 0;">Enter an amount or choose a preset denomination</p>
+                <h2 class="screen-section-heading">{% if pending_action == "deposit" %}Deposit Cash{% else %}Withdraw Cash{% endif %}</h2>
+                <p class="screen-section-sub" style="margin-bottom: 0;">
+                  {% if pending_action == "deposit" %}Deposit into {{ active_account.account_type }} · Current Balance: ₱ {{ active_account.balance|floatformat:2 }}{% else %}Withdraw from {{ active_account.account_type }} · Max Withdrawable: ₱ {{ inquiry.max_withdrawable|floatformat:2 }}{% endif %}
+                </p>
               </div>
-              <button type="button" id="btn-back-from-cash" class="btn-screen-secondary">Cancel</button>
+              <form method="post" action="{% url 'navigate' %}">
+                {% csrf_token %}
+                <input type="hidden" name="target" value="menu" />
+                <button type="submit" class="btn-screen-secondary">Cancel</button>
+              </form>
             </div>
 
-            <div id="cash-error" class="feedback-banner error hidden">
+            {% if error_message %}
+            <div class="feedback-banner error">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; margin-top: 2px;">
                 <circle cx="12" cy="12" r="10"></circle>
                 <line x1="12" y1="8" x2="12" y2="12"></line>
                 <line x1="12" y1="16" x2="12.01" y2="16"></line>
               </svg>
-              <div id="cash-error-msg"></div>
+              <div>{{ error_message }}</div>
             </div>
+            {% endif %}
 
             <div class="cash-layout-grid">
               <div>
-                <div class="form-group">
-                  <label class="form-label" for="input-tx-amount">Amount (PHP)</label>
-                  <input id="input-tx-amount" type="text" class="form-input atm-amount-display" placeholder="0.00" value="" />
-                </div>
+                <form method="post" action="{% if pending_action == 'deposit' %}{% url 'deposit' %}{% else %}{% url 'withdraw' %}{% endif %}">
+                  {% csrf_token %}
+                  <div class="form-group">
+                    <label class="form-label" for="input-tx-amount">Amount (PHP)</label>
+                    <input id="input-tx-amount" name="amount" type="text" class="form-input atm-amount-display" placeholder="0.00" value="{{ cash_input_value }}" autocomplete="off" autofocus />
+                  </div>
+                  <button type="submit" class="btn-screen-primary" style="width: 100%; margin-bottom: 0.75rem;">
+                    Confirm Transaction
+                  </button>
+                </form>
 
-                <div class="quick-cash-row">
-                  <button type="button" class="quick-cash-chip quick-amt" data-amt="500">₱ 500</button>
-                  <button type="button" class="quick-cash-chip quick-amt" data-amt="1000">₱ 1,000</button>
-                  <button type="button" class="quick-cash-chip quick-amt" data-amt="2000">₱ 2,000</button>
-                  <button type="button" class="quick-cash-chip quick-amt" data-amt="5000">₱ 5,000</button>
-                  <button type="button" class="quick-cash-chip quick-amt" data-amt="10000">₱ 10,000</button>
-                </div>
-
-                <div id="cash-fee-preview" class="fee-preview-panel">
-                  <div class="fee-preview-row">
-                    <span>Card Classification</span>
-                    <span id="fee-prev-class">Local Card</span>
+                <form method="post" action="{% if pending_action == 'deposit' %}{% url 'deposit' %}{% else %}{% url 'withdraw' %}{% endif %}">
+                  {% csrf_token %}
+                  <div class="quick-cash-row">
+                    <button type="submit" name="preset_amount" value="500" class="quick-cash-chip">₱ 500</button>
+                    <button type="submit" name="preset_amount" value="1000" class="quick-cash-chip">₱ 1,000</button>
+                    <button type="submit" name="preset_amount" value="2000" class="quick-cash-chip">₱ 2,000</button>
+                    <button type="submit" name="preset_amount" value="5000" class="quick-cash-chip">₱ 5,000</button>
+                    <button type="submit" name="preset_amount" value="10000" class="quick-cash-chip">₱ 10,000</button>
                   </div>
-                  <div class="fee-preview-row">
-                    <span>Account Processing Fee</span>
-                    <span id="fee-prev-acct" class="tabular-nums">₱ 0.00</span>
-                  </div>
-                  <div class="fee-preview-row">
-                    <span id="fee-prev-net-label">Network / Bank Fee</span>
-                    <span id="fee-prev-net" class="tabular-nums">₱ 0.00</span>
-                  </div>
-                  <div id="fee-prev-fx-row" class="fee-preview-row hidden">
-                    <span>Foreign Currency Conversion (3%)</span>
-                    <span id="fee-prev-fx" class="tabular-nums">₱ 0.00</span>
-                  </div>
-                  <div class="fee-preview-row total">
-                    <span>Estimated Total Debit</span>
-                    <span id="fee-prev-total" class="tabular-nums">₱ 0.00</span>
-                  </div>
-                </div>
+                </form>
               </div>
 
               <div>
-                <div class="keypad-grid">
-                  <button type="button" class="keypad-btn num-key" data-key="1">1</button>
-                  <button type="button" class="keypad-btn num-key" data-key="2">2</button>
-                  <button type="button" class="keypad-btn num-key" data-key="3">3</button>
-                  <button type="button" class="keypad-btn num-key" data-key="4">4</button>
-                  <button type="button" class="keypad-btn num-key" data-key="5">5</button>
-                  <button type="button" class="keypad-btn num-key" data-key="6">6</button>
-                  <button type="button" class="keypad-btn num-key" data-key="7">7</button>
-                  <button type="button" class="keypad-btn num-key" data-key="8">8</button>
-                  <button type="button" class="keypad-btn num-key" data-key="9">9</button>
-                  <button type="button" id="key-clear" class="keypad-btn" style="color: #dc2626;">CLR</button>
-                  <button type="button" class="keypad-btn num-key" data-key="0">0</button>
-                  <button type="button" class="keypad-btn num-key" data-key="00">00</button>
+                {% if pending_action == "withdraw" and fees %}
+                <div class="fee-preview-panel">
+                  <div class="fee-preview-row">
+                    <span>Card Classification</span>
+                    <span>{% if fees.card_type == "international" %}International Card{% else %}Local Card{% endif %}</span>
+                  </div>
+                  <div class="fee-preview-row">
+                    <span>Account Processing Fee</span>
+                    <span class="tabular-nums">₱ {{ fees.account_fee|floatformat:2 }}</span>
+                  </div>
+                  <div class="fee-preview-row">
+                    <span>{% if fees.card_type == "international" %}International Fee ($3.50/1.75%){% else %}Local Bank Fee{% endif %}</span>
+                    <span class="tabular-nums">₱ {% if fees.card_type == "international" %}{{ fees.intl_withdrawal_fee|floatformat:2 }}{% else %}{{ fees.local_bank_fee|floatformat:2 }}{% endif %}</span>
+                  </div>
+                  {% if fees.card_type == "international" %}
+                  <div class="fee-preview-row">
+                    <span>Foreign Currency Conversion (3%)</span>
+                    <span class="tabular-nums">₱ {{ fees.fx_conversion_fee|floatformat:2 }}</span>
+                  </div>
+                  {% endif %}
+                  <div class="fee-preview-row total">
+                    <span>Estimated Total Debit</span>
+                    <span class="tabular-nums">₱ {{ estimated_total_debit|floatformat:2 }}</span>
+                  </div>
                 </div>
+                {% endif %}
 
-                <button type="button" id="btn-confirm-cash" class="btn-screen-primary" style="width: 100%; margin-top: 0.85rem;">
-                  Confirm Transaction
-                </button>
+                <div class="detected-summary-box" style="margin-top: {% if pending_action == 'withdraw' %}0.75rem{% else %}0{% endif %};">
+                  <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.35rem;">Account Tier Rules</div>
+                  <div class="fee-preview-row">
+                    <span>Active Account</span>
+                    <span style="font-weight: 600;">{{ active_account.account_type }}</span>
+                  </div>
+                  <div class="fee-preview-row">
+                    <span>Current Balance</span>
+                    <span class="tabular-nums">₱ {{ inquiry.balance|floatformat:2 }}</span>
+                  </div>
+                  <div class="fee-preview-row">
+                    <span>Maintaining Balance</span>
+                    <span class="tabular-nums">₱ {{ inquiry.maintaining_balance|floatformat:2 }}</span>
+                  </div>
+                  <div class="fee-preview-row">
+                    <span>Max Withdrawable</span>
+                    <span class="tabular-nums">₱ {{ inquiry.max_withdrawable|floatformat:2 }}</span>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
 
-          <section id="screen-receipt-prompt" class="center-prompt-box hidden">
+          {% elif screen == "receipt_prompt" %}
+          <section class="center-prompt-box">
             <div class="status-circle-icon">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 3-2V4a2 2 0 0 0-2-2z"></path>
@@ -379,17 +449,26 @@
             </div>
 
             <h2 class="screen-section-heading">Do you want a receipt?</h2>
-            <p id="receipt-prompt-summary" class="screen-section-sub" style="max-width: 44ch;">
-              Confirming will finalize your transaction and prepare your printed slip if selected.
+            <p class="screen-section-sub" style="max-width: 44ch;">
+              {{ receipt_summary }}
             </p>
 
             <div class="yes-no-grid">
-              <button type="button" id="btn-receipt-yes" class="btn-screen-primary">Yes</button>
-              <button type="button" id="btn-receipt-no" class="btn-screen-secondary">No</button>
+              <form method="post" action="{% url 'confirm_transaction' %}" style="display: contents;">
+                {% csrf_token %}
+                <input type="hidden" name="wants_receipt" value="yes" />
+                <button type="submit" class="btn-screen-primary">Yes</button>
+              </form>
+              <form method="post" action="{% url 'confirm_transaction' %}" style="display: contents;">
+                {% csrf_token %}
+                <input type="hidden" name="wants_receipt" value="no" />
+                <button type="submit" class="btn-screen-secondary">No</button>
+              </form>
             </div>
           </section>
 
-          <section id="screen-completed" class="center-prompt-box hidden">
+          {% elif screen == "completed" %}
+          <section class="center-prompt-box">
             <div class="status-circle-icon">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="20 6 9 17 4 12"></polyline>
@@ -397,17 +476,30 @@
             </div>
 
             <h2 class="screen-section-heading">Transaction Completed!</h2>
-            <p id="completed-receipt-hint" class="screen-section-sub">Would you like to perform another transaction?</p>
+            {% if success_message %}
+            <div class="feedback-banner success" style="max-width: 460px; margin-bottom: 0.75rem;">
+              <div>{{ success_message }}</div>
+            </div>
+            {% endif %}
+            <p class="screen-section-sub">{{ completed_hint }}</p>
 
             <div class="yes-no-grid">
-              <button type="button" class="btn-screen-primary btn-another-yes">Yes</button>
-              <button type="button" class="btn-screen-secondary btn-another-no">No</button>
+              <form method="post" action="{% url 'navigate' %}" style="display: contents;">
+                {% csrf_token %}
+                <input type="hidden" name="target" value="menu" />
+                <button type="submit" class="btn-screen-primary">Yes</button>
+              </form>
+              <form method="post" action="{% url 'logout' %}" style="display: contents;">
+                {% csrf_token %}
+                <button type="submit" class="btn-screen-secondary">No</button>
+              </form>
             </div>
           </section>
 
-          <section id="screen-inquire" class="hidden">
+          {% elif screen == "inquire" and inquiry %}
+          <section>
             <h2 class="screen-section-heading">Balance Inquiry</h2>
-            <p id="inq-receipt-note" class="screen-section-sub">Account funds and applicable limits</p>
+            <p class="screen-section-sub">{{ inq_receipt_note }}</p>
 
             <ul class="clean-row-list">
               <li class="clean-row-item">
@@ -415,54 +507,62 @@
                   <div class="clean-row-title">Account / Card</div>
                   <div class="clean-row-meta">Active masked reference</div>
                 </div>
-                <span id="inq-acc-num" class="tabular-nums">******248</span>
+                <span class="tabular-nums">{{ inquiry.account_number }} · {{ active_card.masked_pan }}</span>
               </li>
               <li class="clean-row-item">
                 <div>
                   <div class="clean-row-title">Account Type</div>
                   <div class="clean-row-meta">Selected account tier</div>
                 </div>
-                <span id="inq-acc-type">Savings Account</span>
+                <span>{{ inquiry.account_type }}</span>
               </li>
               <li class="clean-row-item">
                 <div>
                   <div class="clean-row-title">Current Balance</div>
                   <div class="clean-row-meta">Total funds available</div>
                 </div>
-                <span id="inq-balance" class="tabular-nums" style="font-size: 1.15rem; font-weight: 700; color: #0284c7;">₱ 15,000.00</span>
+                <span class="tabular-nums" style="font-size: 1.15rem; font-weight: 700; color: #0284c7;">₱ {{ inquiry.balance|floatformat:2 }}</span>
               </li>
               <li class="clean-row-item">
                 <div>
                   <div class="clean-row-title">Available for Withdrawal</div>
                   <div class="clean-row-meta">Maximum single withdrawal allowed</div>
                 </div>
-                <span id="inq-withdrawable" class="tabular-nums">₱ 14,500.00</span>
+                <span class="tabular-nums">₱ {{ inquiry.max_withdrawable|floatformat:2 }}</span>
               </li>
               <li class="clean-row-item">
                 <div>
                   <div class="clean-row-title">Maintaining Balance</div>
                   <div class="clean-row-meta">Minimum required balance</div>
                 </div>
-                <span id="inq-maint" class="tabular-nums">₱ 500.00</span>
+                <span class="tabular-nums">₱ {{ inquiry.maintaining_balance|floatformat:2 }}</span>
               </li>
               <li class="clean-row-item">
                 <div>
                   <div class="clean-row-title">Account Fee / Card Fee</div>
                   <div class="clean-row-meta">Withdrawal fee policy</div>
                 </div>
-                <span id="inq-fee" class="tabular-nums">₱ 0.00</span>
+                <span class="tabular-nums">{{ inq_fee_label }}</span>
               </li>
             </ul>
 
             <p style="text-align: center; font-size: 0.92rem; color: #334155;">Would you like to perform another transaction?</p>
             <div class="yes-no-grid" style="margin: 0.9rem auto 0;">
-              <button type="button" class="btn-screen-primary btn-another-yes">Yes</button>
-              <button type="button" class="btn-screen-secondary btn-another-no">No</button>
+              <form method="post" action="{% url 'navigate' %}" style="display: contents;">
+                {% csrf_token %}
+                <input type="hidden" name="target" value="menu" />
+                <button type="submit" class="btn-screen-primary">Yes</button>
+              </form>
+              <form method="post" action="{% url 'logout' %}" style="display: contents;">
+                {% csrf_token %}
+                <button type="submit" class="btn-screen-secondary">No</button>
+              </form>
             </div>
           </section>
 
-          <section id="screen-history" class="hidden">
-            <h2 id="history-view-heading" class="screen-section-heading">Transaction History</h2>
+          {% elif screen == "history" and active_account %}
+          <section>
+            <h2 class="screen-section-heading">{{ active_account.account_type }} — Transaction History</h2>
             <p class="screen-section-sub">Recorded transactions in active session</p>
 
             <div class="data-table-wrap">
@@ -477,28 +577,41 @@
                     <th style="text-align: right;">Balance</th>
                   </tr>
                 </thead>
-                <tbody id="tx-history-tbody"></tbody>
+                <tbody>
+                  {% for tx in active_account.transactions %}
+                  <tr>
+                    <td class="tabular-nums">{{ tx.transaction_id }}</td>
+                    <td>{{ tx.tx_type }}</td>
+                    <td class="tabular-nums">{{ tx.timestamp }}</td>
+                    <td class="tabular-nums" style="text-align: right; font-weight: 600; color: {% if tx.tx_type == 'Withdrawal' %}#dc2626{% else %}#059669{% endif %};">
+                      {% if tx.tx_type == "Withdrawal" %}-{% else %}+{% endif %}₱ {{ tx.amount|floatformat:2 }}
+                    </td>
+                    <td class="tabular-nums" style="text-align: right;">₱ {{ tx.fee|floatformat:2 }}</td>
+                    <td class="tabular-nums" style="text-align: right; font-weight: 600;">₱ {{ tx.balance_after|floatformat:2 }}</td>
+                  </tr>
+                  {% empty %}
+                  <tr>
+                    <td colspan="6" style="text-align: center; color: #64748b; padding: 1.5rem;">No transactions recorded yet.</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
               </table>
             </div>
 
             <p style="text-align: center; font-size: 0.92rem; color: #334155;">Would you like to perform another transaction?</p>
             <div class="yes-no-grid" style="margin: 0.9rem auto 0;">
-              <button type="button" class="btn-screen-primary btn-another-yes">Yes</button>
-              <button type="button" class="btn-screen-secondary btn-another-no">No</button>
+              <form method="post" action="{% url 'navigate' %}" style="display: contents;">
+                {% csrf_token %}
+                <input type="hidden" name="target" value="menu" />
+                <button type="submit" class="btn-screen-primary">Yes</button>
+              </form>
+              <form method="post" action="{% url 'logout' %}" style="display: contents;">
+                {% csrf_token %}
+                <button type="submit" class="btn-screen-secondary">No</button>
+              </form>
             </div>
           </section>
-
-          <section id="screen-thankyou" class="center-prompt-box hidden">
-            <div class="status-circle-icon">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-                <line x1="2" y1="10" x2="22" y2="10"></line>
-              </svg>
-            </div>
-            <h2 class="screen-section-heading">Thank you for using ExpressBank ATM!</h2>
-            <p class="screen-section-sub">Please take your card. Returning to welcome screen...</p>
-            <div class="spinner-circle" style="width: 34px; height: 34px; border-width: 3px; margin-bottom: 0;"></div>
-          </section>
+          {% endif %}
 
         </div>
       </div>
@@ -508,47 +621,58 @@
 
       <div class="hardware-corner-left">
         <div class="hardware-module">
-          <div id="receipt-slot-housing" class="slot-housing">
+          <div class="slot-housing{% if has_receipt %} receipt-ready{% endif %}">
             <div class="slot-slit"></div>
           </div>
-          <button type="button" id="btn-claim-receipt" class="btn-hardware-metal" disabled>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 3-2V4a2 2 0 0 0-2-2z"></path>
-              <line x1="8" y1="8" x2="16" y2="8"></line>
-              <line x1="8" y1="12" x2="14" y2="12"></line>
-            </svg>
-            CLAIM RECEIPT
-          </button>
-          <span id="receipt-slot-status" class="hardware-subtext">No Transaction</span>
+          <form method="post" action="{% url 'claim_receipt' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn-hardware-metal{% if has_receipt %} receipt-ready{% endif %}" {% if not has_receipt %}disabled{% endif %}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 3-2V4a2 2 0 0 0-2-2z"></path>
+                <line x1="8" y1="8" x2="16" y2="8"></line>
+                <line x1="8" y1="12" x2="14" y2="12"></line>
+              </svg>
+              CLAIM RECEIPT
+            </button>
+          </form>
+          <span class="hardware-subtext">{% if has_receipt %}Receipt Ready{% else %}No Transaction{% endif %}</span>
         </div>
       </div>
 
       <div class="hardware-corner-center">
         <div class="hardware-module" style="min-width: 225px;">
-          <button type="button" id="btn-select-card" class="btn-hardware-metal">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-              <line x1="2" y1="10" x2="22" y2="10"></line>
-            </svg>
-            Select Card
-          </button>
-          <span id="selected-card-status" class="hardware-subtext">Choose from 4 Cards</span>
+          <form method="post" action="{% url 'navigate' %}">
+            {% csrf_token %}
+            <input type="hidden" name="target" value="open_card_modal" />
+            <button type="submit" class="btn-hardware-metal">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                <line x1="2" y1="10" x2="22" y2="10"></line>
+              </svg>
+              Select Card
+            </button>
+          </form>
+          <span class="hardware-subtext">{{ selected_card_status }}</span>
         </div>
       </div>
 
       <div class="hardware-corner-right">
         <div class="hardware-module">
-          <div id="card-slot-housing" class="slot-housing card-slot-active">
+          <div class="slot-housing card-slot-active">
             <div class="slot-slit"></div>
           </div>
-          <button type="button" id="btn-enter-card" class="btn-hardware-metal card-slot-btn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="5" width="20" height="14" rx="2"></rect>
-              <line x1="6" y1="14" x2="10" y2="14"></line>
-            </svg>
-            ENTER CARD HERE
-          </button>
-          <span id="card-slot-status" class="hardware-subtext">Ready for Card Insertion</span>
+          <form method="post" action="{% url 'navigate' %}">
+            {% csrf_token %}
+            <input type="hidden" name="target" value="enter_card_slot" />
+            <button type="submit" class="btn-hardware-metal card-slot-btn" {% if is_logged_in %}disabled{% endif %}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                <line x1="6" y1="14" x2="10" y2="14"></line>
+              </svg>
+              ENTER CARD HERE
+            </button>
+          </form>
+          <span class="hardware-subtext">{{ card_slot_status }}</span>
         </div>
       </div>
 
@@ -556,120 +680,71 @@
 
   </div>
 
-  <div id="modal-card-selector" class="modal-backdrop hidden">
+  {% if show_card_modal %}
+  <div class="modal-backdrop">
     <div class="card-drawer-panel">
       <div class="card-drawer-header">
         <div>
           <h2 class="screen-section-heading" style="margin-bottom: 0.15rem;">Select a Bank Card to Insert</h2>
           <p class="screen-section-sub" style="margin-bottom: 0;">Choose a bank card to insert into the ATM card reader</p>
         </div>
-        <button type="button" id="btn-close-card-modal" class="btn-screen-secondary">Close</button>
+        <form method="post" action="{% url 'navigate' %}">
+          {% csrf_token %}
+          <input type="hidden" name="target" value="close_card_modal" />
+          <button type="submit" class="btn-screen-secondary">Close</button>
+        </form>
       </div>
 
       <div class="cards-carousel-grid">
-
-        <button type="button" class="bank-card card-theme-local-debit" data-card-id="local_debit" data-type="local" data-bin="421900">
-          <div class="bank-card-top">
-            <div>
-              <div class="bank-card-issuer">ExpressBank</div>
-              <div class="bank-card-kind">Debit Card</div>
+        {% for card in cards %}
+        <form method="post" action="{% url 'select_card' %}" style="display: contents;">
+          {% csrf_token %}
+          <input type="hidden" name="card_id" value="{{ card.id }}" />
+          <button type="submit" class="bank-card {{ card.theme }}{% if card.is_selected %} selected-card{% endif %}">
+            <div class="bank-card-top">
+              <div>
+                <div class="bank-card-issuer">{{ card.issuer }}</div>
+                <div class="bank-card-kind">{{ card.card_kind }}</div>
+              </div>
+              <span class="card-brand-slot">
+                {% if card.network == "Mastercard" %}
+                <svg class="card-brand-svg" width="44" height="26" viewBox="0 0 44 28" aria-label="Mastercard">
+                  <circle cx="15" cy="14" r="10.5" fill="#eb001b"></circle>
+                  <circle cx="29" cy="14" r="10.5" fill="#f79e1b" fill-opacity="0.9"></circle>
+                </svg>
+                {% elif card.network == "Visa" %}
+                <svg class="card-brand-svg" width="52" height="20" viewBox="0 0 64 24" aria-label="Visa">
+                  <text x="62" y="19" text-anchor="end" fill="#ffffff" font-family="sans-serif" font-size="18" font-weight="800" font-style="italic" letter-spacing="0.03em">VISA</text>
+                </svg>
+                {% else %}
+                <svg class="card-brand-svg" width="72" height="22" viewBox="0 0 88 26" aria-label="BancNet">
+                  <rect x="1" y="2" width="86" height="22" rx="5" fill="#ffffff" fill-opacity="0.16" stroke="rgba(255,255,255,0.45)" stroke-width="1"></rect>
+                  <rect x="6" y="7" width="6" height="12" rx="1.5" fill="#38bdf8"></rect>
+                  <rect x="14" y="7" width="4" height="12" rx="1.5" fill="#ef4444"></rect>
+                  <text x="23" y="17" fill="#ffffff" font-family="sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.02em">BancNet</text>
+                </svg>
+                {% endif %}
+              </span>
             </div>
-            <span class="card-brand-slot">
-              <svg class="card-brand-svg" width="44" height="26" viewBox="0 0 44 28" aria-label="Mastercard">
-                <circle cx="15" cy="14" r="10.5" fill="#eb001b"></circle>
-                <circle cx="29" cy="14" r="10.5" fill="#f79e1b" fill-opacity="0.9"></circle>
-              </svg>
-            </span>
-          </div>
-          <div class="bank-card-chip-row">
-            <div class="emv-chip"></div>
-            <span class="card-valid-thru">VALID THRU 08/29</span>
-          </div>
-          <div class="bank-card-pan">4219 0010 0000 0248</div>
-          <div class="bank-card-bottom">
-            <span>Hanz Dalmino</span>
-            <span class="bank-card-acct tabular-nums">Acct #100000248</span>
-          </div>
-        </button>
-
-        <button type="button" class="bank-card card-theme-local-gold" data-card-id="local_gold" data-type="local" data-bin="542810">
-          <div class="bank-card-top">
-            <div>
-              <div class="bank-card-issuer">MetroGold Bank</div>
-              <div class="bank-card-kind">Premier Credit Card</div>
+            <div class="bank-card-chip-row">
+              <div class="emv-chip"></div>
+              <span class="card-valid-thru">VALID THRU {{ card.valid_thru }}</span>
             </div>
-            <span class="card-brand-slot">
-              <svg class="card-brand-svg" width="52" height="20" viewBox="0 0 64 24" aria-label="Visa">
-                <text x="62" y="19" text-anchor="end" fill="#ffffff" font-family="Poppins, sans-serif" font-size="18" font-weight="800" font-style="italic" letter-spacing="0.03em">VISA</text>
-              </svg>
-            </span>
-          </div>
-          <div class="bank-card-chip-row">
-            <div class="emv-chip"></div>
-            <span class="card-valid-thru">VALID THRU 11/28</span>
-          </div>
-          <div class="bank-card-pan">5428 1020 0000 0519</div>
-          <div class="bank-card-bottom">
-            <span>Kristof Badayos</span>
-            <span class="bank-card-acct tabular-nums">Acct #200000519</span>
-          </div>
-        </button>
-
-        <button type="button" class="bank-card card-theme-intl-platinum" data-card-id="intl_platinum" data-type="international" data-bin="453288">
-          <div class="bank-card-top">
-            <div>
-              <div class="bank-card-issuer">GlobalPass Bank</div>
-              <div class="bank-card-kind">Platinum Travel Card</div>
+            <div class="bank-card-pan">{{ card.display_pan }}</div>
+            <div class="bank-card-bottom">
+              <span>{{ card.holder_name }}</span>
+              <span class="bank-card-acct tabular-nums">Acct #{{ card.display_account }}</span>
             </div>
-            <span class="card-brand-slot">
-              <svg class="card-brand-svg" width="44" height="26" viewBox="0 0 44 28" aria-label="Mastercard">
-                <circle cx="15" cy="14" r="10.5" fill="#eb001b"></circle>
-                <circle cx="29" cy="14" r="10.5" fill="#f79e1b" fill-opacity="0.9"></circle>
-              </svg>
-            </span>
-          </div>
-          <div class="bank-card-chip-row">
-            <div class="emv-chip"></div>
-            <span class="card-valid-thru">VALID THRU 04/30</span>
-          </div>
-          <div class="bank-card-pan">4532 8830 0000 1234</div>
-          <div class="bank-card-bottom">
-            <span>April Dianne Calvo</span>
-            <span class="bank-card-acct tabular-nums">Acct #300000814</span>
-          </div>
-        </button>
-
-        <button type="button" class="bank-card card-theme-intl-silver" data-card-id="intl_silver" data-type="international" data-bin="529104">
-          <div class="bank-card-top">
-            <div>
-              <div class="bank-card-issuer">CitiReach Bank</div>
-              <div class="bank-card-kind">Classic ATM Card</div>
-            </div>
-            <span class="card-brand-slot">
-              <svg class="card-brand-svg" width="72" height="22" viewBox="0 0 88 26" aria-label="BancNet">
-                <rect x="1" y="2" width="86" height="22" rx="5" fill="#ffffff" fill-opacity="0.16" stroke="rgba(255,255,255,0.45)" stroke-width="1"></rect>
-                <rect x="6" y="7" width="6" height="12" rx="1.5" fill="#38bdf8"></rect>
-                <rect x="14" y="7" width="4" height="12" rx="1.5" fill="#ef4444"></rect>
-                <text x="23" y="17" fill="#ffffff" font-family="Poppins, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.02em">BancNet</text>
-              </svg>
-            </span>
-          </div>
-          <div class="bank-card-chip-row">
-            <div class="emv-chip"></div>
-            <span class="card-valid-thru">VALID THRU 09/29</span>
-          </div>
-          <div class="bank-card-pan">5291 0440 0000 5678</div>
-          <div class="bank-card-bottom">
-            <span>Diana Sismar</span>
-            <span class="bank-card-acct tabular-nums">Acct #400000932</span>
-          </div>
-        </button>
-
+          </button>
+        </form>
+        {% endfor %}
       </div>
     </div>
   </div>
+  {% endif %}
 
-  <div id="modal-receipt" class="modal-backdrop hidden">
+  {% if claimed_receipt %}
+  <div class="modal-backdrop">
     <div class="receipt-paper-wrapper">
       <div class="receipt-header">
         <div class="receipt-brand-row">
@@ -684,69 +759,73 @@
 
       <div class="receipt-line">
         <span>Terminal ID</span>
-        <span id="rec-terminal-id">EB-ATM-4820</span>
+        <span>{{ claimed_receipt.terminal_id }}</span>
       </div>
       <div class="receipt-line">
         <span>Date &amp; Time</span>
-        <span id="rec-datetime">Nov 16, 2026 06:30 PM</span>
+        <span>{{ claimed_receipt.datetime }}</span>
       </div>
       <div class="receipt-line">
         <span>Card Number</span>
-        <span id="rec-card-pan">**** **** **** 1234</span>
+        <span>{{ claimed_receipt.card_pan }}</span>
       </div>
       <div class="receipt-line">
         <span>Card Type</span>
-        <span id="rec-card-type">International Card</span>
+        <span>{{ claimed_receipt.card_type }}</span>
       </div>
       <div class="receipt-line">
         <span>Account Tier</span>
-        <span id="rec-acct-type">Savings Account</span>
+        <span>{{ claimed_receipt.acct_type }}</span>
       </div>
 
       <div class="receipt-divider"></div>
 
       <div class="receipt-line emphasis">
         <span>Transaction</span>
-        <span id="rec-tx-type">Cash Withdrawal</span>
+        <span>{{ claimed_receipt.tx_type }}</span>
       </div>
       <div class="receipt-line">
-        <span>Amount Dispensed</span>
-        <span id="rec-amount">₱ 2,000.00</span>
+        <span>Amount</span>
+        <span>₱ {{ claimed_receipt.amount|floatformat:2 }}</span>
       </div>
       <div class="receipt-line">
         <span>Account Fee</span>
-        <span id="rec-acct-fee">₱ 0.00</span>
+        <span>₱ {{ claimed_receipt.account_fee|floatformat:2 }}</span>
       </div>
-      <div id="rec-local-fee-row" class="receipt-line hidden">
+      {% if claimed_receipt.local_bank_fee > 0 %}
+      <div class="receipt-line">
         <span>Local Bank Fee</span>
-        <span id="rec-local-fee">₱ 0.00</span>
+        <span>₱ {{ claimed_receipt.local_bank_fee|floatformat:2 }}</span>
       </div>
-      <div id="rec-intl-fee-row" class="receipt-line hidden">
+      {% endif %}
+      {% if claimed_receipt.is_intl %}
+      <div class="receipt-line">
         <span>International Fee ($3.50/1.75%)</span>
-        <span id="rec-intl-fee">₱ 203.00</span>
+        <span>₱ {{ claimed_receipt.intl_withdrawal_fee|floatformat:2 }}</span>
       </div>
-      <div id="rec-fx-fee-row" class="receipt-line hidden">
+      <div class="receipt-line">
         <span>FX Conversion Fee (3.00%)</span>
-        <span id="rec-fx-fee">₱ 60.00</span>
+        <span>₱ {{ claimed_receipt.fx_conversion_fee|floatformat:2 }}</span>
       </div>
+      {% endif %}
       <div class="receipt-line emphasis">
         <span>Total Amount Debited</span>
-        <span id="rec-total-debited">₱ 2,263.00</span>
+        <span>₱ {{ claimed_receipt.total_debited|floatformat:2 }}</span>
       </div>
 
       <div class="receipt-divider"></div>
 
       <div class="receipt-line emphasis">
         <span>Available Balance</span>
-        <span id="rec-avail-balance">₱ 42,737.00</span>
+        <span>₱ {{ claimed_receipt.avail_balance|floatformat:2 }}</span>
       </div>
       <div class="receipt-line">
         <span>Authorization Code</span>
-        <span id="rec-auth-code">AUTH-9X42K</span>
+        <span>{{ claimed_receipt.auth_code }}</span>
       </div>
       <div class="receipt-line">
         <span>Reference ID</span>
-        <span id="rec-ref-id">TXN-814-1002</span>
+        <span>{{ claimed_receipt.ref_id }}</span>
       </div>
 
       <div class="receipt-footer">
@@ -755,1154 +834,11 @@
       </div>
 
       <div class="receipt-actions">
-        <button type="button" id="btn-print-receipt" class="receipt-btn">Print Slip</button>
-        <button type="button" id="btn-close-receipt" class="receipt-btn primary">Done</button>
+        <a href="{% url 'atm_dashboard' %}" class="btn-screen-primary" style="text-decoration: none;">Close Receipt</a>
       </div>
     </div>
   </div>
-
-  <script type="text/python">
-from browser import document, html, window, timer
-from datetime import datetime
-import json
-import random
-
-STORAGE_KEY = "expressbank_kiosk_atm_v9"
-
-
-def mask_account_number(acc_num):
-    s = str(acc_num or "").strip()
-    if len(s) <= 4:
-        return s
-    return ("*" * (len(s) - 4)) + s[-4:]
-
-
-def mask_holder_name(name):
-    parts = str(name or "").strip().split()
-    if not parts:
-        return "Protected"
-    return " ".join((p[0] + ("*" * max(2, len(p) - 1))) for p in parts)
-
-
-def generate_terminal_id():
-    return f"EB-ATM-{random.randint(1040, 9899)}"
-
-
-def generate_auth_code():
-    chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    return "AUTH-" + "".join(random.choice(chars) for _ in range(5))
-
-
-class ATMTransactionError(Exception):
-    def __init__(self, message):
-        super().__init__(message)
-        self.message = message
-
-
-class InvalidAmountError(ATMTransactionError):
-    pass
-
-
-class InsufficientFundsError(ATMTransactionError):
-    pass
-
-
-class WithdrawalLimitError(ATMTransactionError):
-    pass
-
-
-class MaintainingBalanceError(ATMTransactionError):
-    pass
-
-
-class Transaction:
-    def __init__(self, transaction_id, tx_type, amount, fee, balance_after, timestamp=None):
-        self._transaction_id = str(transaction_id)
-        self._tx_type = str(tx_type)
-        self._amount = round(float(amount), 2)
-        self._fee = round(float(fee), 2)
-        self._balance_after = round(float(balance_after), 2)
-        self._timestamp = timestamp or datetime.now().strftime("%b %d, %Y %I:%M %p")
-
-    @property
-    def transaction_id(self):
-        return self._transaction_id
-
-    @property
-    def tx_type(self):
-        return self._tx_type
-
-    @property
-    def amount(self):
-        return self._amount
-
-    @property
-    def fee(self):
-        return self._fee
-
-    @property
-    def balance_after(self):
-        return self._balance_after
-
-    @property
-    def timestamp(self):
-        return self._timestamp
-
-    def to_dict(self):
-        return {
-            "transaction_id": self._transaction_id,
-            "tx_type": self._tx_type,
-            "amount": self._amount,
-            "fee": self._fee,
-            "balance_after": self._balance_after,
-            "timestamp": self._timestamp,
-        }
-
-    @classmethod
-    def from_dict(cls, data):
-        return cls(
-            transaction_id=data["transaction_id"],
-            tx_type=data["tx_type"],
-            amount=data["amount"],
-            fee=data.get("fee", 0.0),
-            balance_after=data["balance_after"],
-            timestamp=data.get("timestamp"),
-        )
-
-
-class Account:
-    MAINTAINING_BALANCE = 0.00
-    WITHDRAWAL_LIMIT = 25000.00
-    WITHDRAWAL_FEE = 0.00
-
-    def __init__(self, account_number, holder_name, pin, starting_balance, account_type="Standard Account", transactions=None):
-        self._account_number = str(account_number).strip()
-        self._holder_name = str(holder_name).strip()
-        self._pin = str(pin).strip()
-        self._balance = round(float(starting_balance), 2)
-        self._account_type = account_type
-        self._transactions = list(transactions) if transactions else []
-
-    @property
-    def account_number(self):
-        return self._account_number
-
-    @property
-    def masked_account_number(self):
-        return mask_account_number(self._account_number)
-
-    @property
-    def holder_name(self):
-        return self._holder_name
-
-    @property
-    def balance(self):
-        return self._balance
-
-    @property
-    def account_type(self):
-        return self._account_type
-
-    @property
-    def transactions(self):
-        return list(self._transactions)
-
-    def verify_pin(self, input_pin):
-        if input_pin is None:
-            return False
-        entered = str(input_pin)
-        return entered.isdigit() and entered == self._pin
-
-    @staticmethod
-    def parse_positive_amount(raw_value, operation_name="Transaction"):
-        if raw_value is None or str(raw_value).strip() == "":
-            raise InvalidAmountError(f"{operation_name} rejected: Please enter an amount.")
-        try:
-            clean_str = str(raw_value).replace(",", "").strip()
-            amount = float(clean_str)
-        except Exception:
-            raise InvalidAmountError(f"{operation_name} rejected: '{raw_value}' is not a valid number.")
-        if amount != amount or amount == float("inf") or amount == float("-inf") or amount <= 0:
-            raise InvalidAmountError(f"{operation_name} rejected: Amount must be greater than PHP 0.00.")
-        return round(amount, 2)
-
-    def _record_transaction(self, tx_type, amount, fee=0.0):
-        tx_num = len(self._transactions) + 1001
-        tx_id = f"TXN-{self._account_number[-3:]}-{tx_num}"
-        tx = Transaction(tx_id, tx_type, amount, fee, self._balance)
-        self._transactions.insert(0, tx)
-        return tx
-
-    def deposit(self, raw_amount):
-        amount = self.parse_positive_amount(raw_amount, "Deposit")
-        self._balance = round(self._balance + amount, 2)
-        return self._record_transaction("Deposit", amount, 0.0)
-
-    def validate_withdrawal(self, raw_amount, extra_fee=0.0):
-        amount = self.parse_positive_amount(raw_amount, "Withdrawal")
-        total_fee = round(float(extra_fee), 2)
-        total_deduction = round(amount + total_fee, 2)
-        if total_deduction > self._balance:
-            raise InsufficientFundsError("Insufficient funds.")
-        return amount, total_fee, total_deduction
-
-    def withdraw(self, raw_amount, extra_fee=0.0):
-        amount, total_fee, total_deduction = self.validate_withdrawal(raw_amount, extra_fee)
-        self._balance = round(self._balance - total_deduction, 2)
-        return self._record_transaction("Withdrawal", amount, total_fee)
-
-    def get_max_withdrawable(self):
-        return self._balance
-
-    def inquire_balance(self):
-        return {
-            "account_number": self.masked_account_number,
-            "account_type": self._account_type,
-            "balance": self._balance,
-            "max_withdrawable": self.get_max_withdrawable(),
-            "maintaining_balance": self.MAINTAINING_BALANCE,
-            "withdrawal_fee": self.WITHDRAWAL_FEE,
-        }
-
-    def to_dict(self):
-        return {
-            "class_name": self.__class__.__name__,
-            "account_number": self._account_number,
-            "holder_name": self._holder_name,
-            "pin": self._pin,
-            "balance": self._balance,
-            "account_type": self._account_type,
-            "transactions": [t.to_dict() for t in self._transactions],
-        }
-
-
-class SavingsAccount(Account):
-    MAINTAINING_BALANCE = 500.00
-    WITHDRAWAL_LIMIT = 20000.00
-    WITHDRAWAL_FEE = 0.00
-
-    def __init__(self, account_number, holder_name, pin, starting_balance, transactions=None):
-        super().__init__(account_number, holder_name, pin, starting_balance, "Savings Account", transactions)
-
-    def get_max_withdrawable(self):
-        avail = max(0.0, round(self._balance - self.MAINTAINING_BALANCE, 2))
-        return min(avail, self.WITHDRAWAL_LIMIT)
-
-    def validate_withdrawal(self, raw_amount, extra_fee=0.0):
-        amount = self.parse_positive_amount(raw_amount, "Withdrawal")
-        if amount > self.WITHDRAWAL_LIMIT:
-            raise WithdrawalLimitError(f"Withdrawal rejected: Exceeds Savings limit of PHP {self.WITHDRAWAL_LIMIT:,.2f}.")
-        total_fee = round(float(extra_fee), 2)
-        total_deduction = round(amount + total_fee, 2)
-        if total_deduction > self._balance:
-            raise InsufficientFundsError(
-                f"Withdrawal rejected: Insufficient funds to cover PHP {amount:,.2f} plus PHP {total_fee:,.2f} fee."
-            )
-        projected = round(self._balance - total_deduction, 2)
-        if projected < self.MAINTAINING_BALANCE:
-            raise MaintainingBalanceError(
-                f"Withdrawal rejected: PHP {self.MAINTAINING_BALANCE:,.2f} maintaining balance required."
-            )
-        return amount, total_fee, total_deduction
-
-    def withdraw(self, raw_amount, extra_fee=0.0):
-        amount, total_fee, total_deduction = self.validate_withdrawal(raw_amount, extra_fee)
-        self._balance = round(self._balance - total_deduction, 2)
-        return self._record_transaction("Withdrawal", amount, total_fee)
-
-
-class CheckingAccount(Account):
-    MAINTAINING_BALANCE = 0.00
-    WITHDRAWAL_LIMIT = 50000.00
-    WITHDRAWAL_FEE = 15.00
-
-    def __init__(self, account_number, holder_name, pin, starting_balance, transactions=None):
-        super().__init__(account_number, holder_name, pin, starting_balance, "Checking Account", transactions)
-
-    def get_max_withdrawable(self):
-        if self._balance <= self.WITHDRAWAL_FEE:
-            return 0.0
-        return min(round(self._balance - self.WITHDRAWAL_FEE, 2), self.WITHDRAWAL_LIMIT)
-
-    def validate_withdrawal(self, raw_amount, extra_fee=0.0):
-        amount = self.parse_positive_amount(raw_amount, "Withdrawal")
-        if amount > self.WITHDRAWAL_LIMIT:
-            raise WithdrawalLimitError(f"Withdrawal rejected: Exceeds Checking limit of PHP {self.WITHDRAWAL_LIMIT:,.2f}.")
-        total_fee = round(self.WITHDRAWAL_FEE + float(extra_fee), 2)
-        total_deduction = round(amount + total_fee, 2)
-        if total_deduction > self._balance:
-            raise InsufficientFundsError(
-                f"Withdrawal rejected: Insufficient funds to cover withdrawal plus PHP {total_fee:,.2f} total fee."
-            )
-        return amount, total_fee, total_deduction
-
-    def withdraw(self, raw_amount, extra_fee=0.0):
-        amount, total_fee, total_deduction = self.validate_withdrawal(raw_amount, extra_fee)
-        self._balance = round(self._balance - total_deduction, 2)
-        return self._record_transaction("Withdrawal", amount, total_fee)
-
-
-class ATMService:
-    USD_EXCHANGE_RATE = 58.00
-    INTL_USD_FEE = 3.50
-    INTL_PCT_FEE = 0.0175
-    INTL_FX_FEE = 0.03
-
-    CARD_CATALOG = {
-        "local_debit": {
-            "id": "local_debit",
-            "title": "ExpressBank Everyday Debit",
-            "type": "local",
-            "bin": "421900",
-            "full_pan": "4219 0010 0000 0248",
-            "masked_pan": "**** **** **** 0248",
-            "network": "Mastercard",
-            "account_number": "100000248",
-            "holder_name": "Hanz Dalmino",
-            "local_bank_fee": 0.00,
-        },
-        "local_gold": {
-            "id": "local_gold",
-            "title": "MetroGold Premier Credit",
-            "type": "local",
-            "bin": "542810",
-            "full_pan": "5428 1020 0000 0519",
-            "masked_pan": "**** **** **** 0519",
-            "network": "Visa",
-            "account_number": "200000519",
-            "holder_name": "Kristof Badayos",
-            "local_bank_fee": 18.00,
-        },
-        "intl_platinum": {
-            "id": "intl_platinum",
-            "title": "GlobalPass Platinum Travel",
-            "type": "international",
-            "bin": "453288",
-            "full_pan": "4532 8830 0000 1234",
-            "masked_pan": "**** **** **** 1234",
-            "network": "Mastercard",
-            "account_number": "300000814",
-            "holder_name": "April Dianne Calvo",
-            "local_bank_fee": 0.00,
-        },
-        "intl_silver": {
-            "id": "intl_silver",
-            "title": "CitiReach Classic ATM",
-            "type": "international",
-            "bin": "529104",
-            "full_pan": "5291 0440 0000 5678",
-            "masked_pan": "**** **** **** 5678",
-            "network": "BancNet",
-            "account_number": "400000932",
-            "holder_name": "Diana Sismar",
-            "local_bank_fee": 0.00,
-        },
-    }
-
-    def __init__(self):
-        self.accounts = {}
-        self.logged_in_card = None
-        self.selected_card_id = None
-        self.current_account = None
-        self.pending_action = None
-        self.pending_amount = None
-        self.last_receipt = None
-        self.terminal_id = generate_terminal_id()
-        self.load_storage()
-
-    @staticmethod
-    def _create_predefined_accounts():
-        sa1 = SavingsAccount("100000248", "Hanz Dalmino", "248159", 15000.00)
-        sa1._record_transaction("Opening Balance", 15000.00, 0.0)
-        ca1 = CheckingAccount("100000248", "Hanz Dalmino", "248159", 25000.00)
-        ca1._record_transaction("Opening Balance", 25000.00, 0.0)
-
-        sa2 = SavingsAccount("200000519", "Kristof Badayos", "5194", 20000.00)
-        sa2._record_transaction("Opening Balance", 20000.00, 0.0)
-        ca2 = CheckingAccount("200000519", "Kristof Badayos", "5194", 35000.00)
-        ca2._record_transaction("Opening Balance", 35000.00, 0.0)
-
-        sa3 = SavingsAccount("300000814", "April Dianne Calvo", "090525", 45000.00)
-        sa3._record_transaction("Opening Balance", 45000.00, 0.0)
-        ca3 = CheckingAccount("300000814", "April Dianne Calvo", "090525", 60000.00)
-        ca3._record_transaction("Opening Balance", 60000.00, 0.0)
-
-        sa4 = SavingsAccount("400000932", "Diana Sismar", "9327", 30000.00)
-        sa4._record_transaction("Opening Balance", 30000.00, 0.0)
-        ca4 = CheckingAccount("400000932", "Diana Sismar", "9327", 40000.00)
-        ca4._record_transaction("Opening Balance", 40000.00, 0.0)
-
-        return {
-            "100000248": {"savings": sa1, "checking": ca1},
-            "200000519": {"savings": sa2, "checking": ca2},
-            "300000814": {"savings": sa3, "checking": ca3},
-            "400000932": {"savings": sa4, "checking": ca4},
-        }
-
-    def load_storage(self):
-        defaults = self._create_predefined_accounts()
-        raw = window.localStorage.getItem(STORAGE_KEY)
-        if raw:
-            try:
-                data = json.loads(raw)
-                rebuilt = {}
-                for card_num, pair in data.items():
-                    if "savings" in pair and "checking" in pair:
-                        s_v = pair["savings"]
-                        c_v = pair["checking"]
-                        s_txs = [Transaction.from_dict(t) for t in s_v.get("transactions", [])]
-                        c_txs = [Transaction.from_dict(t) for t in c_v.get("transactions", [])]
-                        rebuilt[card_num] = {
-                            "savings": SavingsAccount(s_v["account_number"], s_v["holder_name"], s_v["pin"], s_v["balance"], s_txs),
-                            "checking": CheckingAccount(c_v["account_number"], c_v["holder_name"], c_v["pin"], c_v["balance"], c_txs),
-                        }
-                if all(k in rebuilt for k in ("100000248", "200000519", "300000814", "400000932")):
-                    self.accounts = rebuilt
-                    return
-            except Exception:
-                pass
-
-        self.accounts = defaults
-        self.save_storage()
-
-    def save_storage(self):
-        payload = {}
-        for card_num, pair in self.accounts.items():
-            payload[card_num] = {
-                "savings": pair["savings"].to_dict(),
-                "checking": pair["checking"].to_dict(),
-            }
-        window.localStorage.setItem(STORAGE_KEY, json.dumps(payload))
-
-    def get_active_card(self):
-        if self.selected_card_id and self.selected_card_id in self.CARD_CATALOG:
-            return self.CARD_CATALOG[self.selected_card_id]
-        return self.CARD_CATALOG["local_debit"]
-
-    def compute_fees(self, raw_amount, action_name="withdraw"):
-        card = self.get_active_card()
-        acc = self.current_account
-        acct_fee = round(acc.WITHDRAWAL_FEE, 2) if (acc and action_name == "withdraw") else 0.00
-        if action_name != "withdraw":
-            return {
-                "card_type": card["type"],
-                "account_fee": 0.00,
-                "local_bank_fee": 0.00,
-                "intl_withdrawal_fee": 0.00,
-                "fx_conversion_fee": 0.00,
-                "network_fee": 0.00,
-                "total_fee": 0.00,
-            }
-        try:
-            amt = float(str(raw_amount).replace(",", "").strip()) if raw_amount else 0.0
-        except Exception:
-            amt = 0.0
-        if amt < 0:
-            amt = 0.0
-
-        if card["type"] == "international":
-            usd_min_php = round(self.INTL_USD_FEE * self.USD_EXCHANGE_RATE, 2)
-            pct_php = round(amt * self.INTL_PCT_FEE, 2)
-            intl_wd_fee = max(usd_min_php, pct_php) if amt > 0 else usd_min_php
-            fx_fee = round(amt * self.INTL_FX_FEE, 2)
-            net_fee = round(intl_wd_fee + fx_fee, 2)
-            return {
-                "card_type": "international",
-                "account_fee": acct_fee,
-                "local_bank_fee": 0.00,
-                "intl_withdrawal_fee": intl_wd_fee,
-                "fx_conversion_fee": fx_fee,
-                "network_fee": net_fee,
-                "total_fee": round(acct_fee + net_fee, 2),
-            }
-
-        local_fee = round(card.get("local_bank_fee", 0.0), 2)
-        return {
-            "card_type": "local",
-            "account_fee": acct_fee,
-            "local_bank_fee": local_fee,
-            "intl_withdrawal_fee": 0.00,
-            "fx_conversion_fee": 0.00,
-            "network_fee": local_fee,
-            "total_fee": round(acct_fee + local_fee, 2),
-        }
-
-    def login(self, raw_acc, raw_pin, card_id=None):
-        acc_in = str(raw_acc or "").strip()
-        pin_in = "" if raw_pin is None else str(raw_pin)
-        if card_id:
-            if not pin_in:
-                raise ATMTransactionError("Please enter your PIN code.")
-        else:
-            if not acc_in and not pin_in:
-                raise ATMTransactionError("Please enter both your Account Number and PIN Code.")
-            if not acc_in:
-                raise ATMTransactionError("Please enter your Account Number.")
-            if not pin_in:
-                raise ATMTransactionError("Please enter your PIN code.")
-
-        normalized = acc_in.replace(" ", "").replace("-", "")
-        if not normalized.isdigit() or len(normalized) < 9:
-            raise ATMTransactionError("Account Number must be at least 9 digits.")
-
-        if not pin_in.isdigit() or len(pin_in) not in (4, 6):
-            raise ATMTransactionError("Invalid PIN Code. Enter your exact assigned 4-digit or 6-digit PIN.")
-
-        if normalized not in self.accounts:
-            raise ATMTransactionError("Invalid Account Number or PIN Code.")
-
-        user_accounts = self.accounts[normalized]
-        sa = user_accounts["savings"]
-        ca = user_accounts["checking"]
-        if not (sa.verify_pin(pin_in) and ca.verify_pin(pin_in)):
-            raise ATMTransactionError("Incorrect PIN Code. Access denied.")
-
-        self.logged_in_card = normalized
-        if card_id and card_id in self.CARD_CATALOG:
-            self.selected_card_id = card_id
-        else:
-            for cid, cinfo in self.CARD_CATALOG.items():
-                if cinfo["account_number"] == normalized:
-                    self.selected_card_id = cid
-                    break
-        self.current_account = user_accounts["savings"]
-        return self.current_account
-
-    def select_account_type(self, kind):
-        user_accounts = self.accounts[self.logged_in_card]
-        if kind == "checking":
-            self.current_account = user_accounts["checking"]
-        else:
-            self.current_account = user_accounts["savings"]
-        return self.current_account
-
-    def validate_cash_action(self, raw_amount):
-        if self.pending_action == "withdraw":
-            fee_info = self.compute_fees(raw_amount, "withdraw")
-            amount, _tf, _td = self.current_account.validate_withdrawal(raw_amount, extra_fee=fee_info["network_fee"])
-            return amount, fee_info
-        amount = Account.parse_positive_amount(raw_amount, "Deposit")
-        fee_info = self.compute_fees(amount, "deposit")
-        return amount, fee_info
-
-    def perform_deposit(self, raw_amount):
-        tx = self.current_account.deposit(raw_amount)
-        self.save_storage()
-        return tx
-
-    def perform_withdrawal(self, raw_amount):
-        fee_info = self.compute_fees(raw_amount, "withdraw")
-        tx = self.current_account.withdraw(raw_amount, extra_fee=fee_info["network_fee"])
-        self.save_storage()
-        return tx
-
-
-service = ATMService()
-document["fascia-terminal-label"].text = f"Terminal {service.terminal_id} · 24/7 Self-Service"
-current_slide = 0
-
-
-def fmt_php(val):
-    return f"₱ {val:,.2f}"
-
-
-def update_carousel(slide_idx):
-    global current_slide
-    current_slide = slide_idx % 4
-    offset = current_slide * 25
-    document["welcome-carousel-track"].style.transform = f"translateX(-{offset}%)"
-    for bar in document.select(".carousel-bar"):
-        idx = int(bar.attrs["data-slide"])
-        if idx == current_slide:
-            bar.class_name = "carousel-bar active"
-        else:
-            bar.class_name = "carousel-bar"
-
-
-def advance_carousel():
-    update_carousel(current_slide + 1)
-
-
-timer.set_interval(advance_carousel, 5000)
-
-
-def show_screen(screen_id, show_header=False):
-    all_screens = [
-        "screen-welcome",
-        "screen-card-pin",
-        "screen-manual-login",
-        "screen-loading",
-        "screen-menu",
-        "screen-account-type",
-        "screen-cash",
-        "screen-receipt-prompt",
-        "screen-completed",
-        "screen-inquire",
-        "screen-history",
-        "screen-thankyou",
-    ]
-    if show_header:
-        document["atm-header-bar"].class_name = "atm-screen-header"
-    else:
-        document["atm-header-bar"].class_name = "atm-screen-header hidden"
-
-    for sid in all_screens:
-        if sid == screen_id:
-            if sid == "screen-welcome":
-                document[sid].class_name = "welcome-screen"
-            elif sid in ("screen-loading", "screen-receipt-prompt", "screen-completed", "screen-thankyou"):
-                document[sid].class_name = "center-prompt-box"
-            else:
-                document[sid].class_name = ""
-        else:
-            document[sid].class_name = "hidden"
-
-
-def run_with_loading(title, subtitle, delay_ms, next_fn, keep_header=True):
-    document["atm-loading-title"].text = title
-    document["atm-loading-sub"].text = subtitle
-    show_screen("screen-loading", show_header=keep_header)
-    timer.set_timeout(next_fn, delay_ms)
-
-
-def set_receipt_hardware_state(ready):
-    btn = document["btn-claim-receipt"]
-    housing = document["receipt-slot-housing"]
-    status = document["receipt-slot-status"]
-    if ready:
-        btn.disabled = False
-        btn.class_name = "btn-hardware-metal receipt-active"
-        housing.class_name = "slot-housing receipt-slot-ready"
-        status.text = "Receipt Ready — Click to Claim"
-    else:
-        btn.disabled = True
-        btn.class_name = "btn-hardware-metal"
-        housing.class_name = "slot-housing"
-        status.text = "No Transaction"
-
-
-def update_card_hardware_labels():
-    if service.selected_card_id and service.selected_card_id in service.CARD_CATALOG:
-        c = service.CARD_CATALOG[service.selected_card_id]
-        kind_lbl = "International" if c["type"] == "international" else "Local"
-        document["selected-card-status"].text = f"****{c['masked_pan'][-4:]} · {kind_lbl}"
-        if service.logged_in_card:
-            document["card-slot-status"].text = f"Card Inserted: {c['masked_pan']}"
-        else:
-            document["card-slot-status"].text = f"Card Detected: {c['masked_pan']}"
-    else:
-        document["selected-card-status"].text = "Choose from 4 Cards"
-        document["card-slot-status"].text = "Ready for Card Insertion"
-
-
-def update_cash_fee_preview(_ev=None):
-    action = service.pending_action or "withdraw"
-    raw_val = document["input-tx-amount"].value
-    try:
-        amt = float(str(raw_val).replace(",", "").strip()) if raw_val else 0.0
-    except Exception:
-        amt = 0.0
-    if amt < 0:
-        amt = 0.0
-
-    fees = service.compute_fees(amt, action)
-    is_intl = fees["card_type"] == "international"
-    document["fee-prev-class"].text = "International Card" if is_intl else "Local Card"
-    document["fee-prev-acct"].text = fmt_php(fees["account_fee"])
-
-    if action == "deposit":
-        document["fee-prev-net-label"].text = "Deposit Fee"
-        document["fee-prev-net"].text = fmt_php(0.0)
-        document["fee-prev-fx-row"].class_name = "fee-preview-row hidden"
-        document["fee-prev-total"].text = fmt_php(amt)
-        return
-
-    if is_intl:
-        document["fee-prev-net-label"].text = "Intl Withdrawal Fee ($3.50 or 1.75%)"
-        document["fee-prev-net"].text = fmt_php(fees["intl_withdrawal_fee"])
-        document["fee-prev-fx-row"].class_name = "fee-preview-row"
-        document["fee-prev-fx"].text = fmt_php(fees["fx_conversion_fee"])
-    else:
-        document["fee-prev-net-label"].text = "Local Bank Fee"
-        document["fee-prev-net"].text = fmt_php(fees["local_bank_fee"])
-        document["fee-prev-fx-row"].class_name = "fee-preview-row hidden"
-
-    total_debit = round(amt + fees["total_fee"], 2) if amt > 0 else 0.0
-    document["fee-prev-total"].text = fmt_php(total_debit)
-
-
-def refresh_atm_data():
-    acc = service.current_account
-    if not acc:
-        return
-    card = service.get_active_card()
-    kind_text = "International Card" if card["type"] == "international" else "Local Card"
-
-    document["atm-holder-name"].text = acc.holder_name
-    document["atm-account-meta"].text = f"{acc.account_type} · Account #{acc.masked_account_number} · {kind_text}"
-
-    info = acc.inquire_balance()
-    fees = service.compute_fees(0, "withdraw")
-    document["inq-acc-num"].text = f"{info['account_number']} ({card['masked_pan']})"
-    document["inq-acc-type"].text = info["account_type"]
-    document["inq-balance"].text = fmt_php(info["balance"])
-    document["inq-withdrawable"].text = fmt_php(info["max_withdrawable"])
-    document["inq-maint"].text = fmt_php(info["maintaining_balance"])
-    if fees["card_type"] == "international":
-        document["inq-fee"].text = f"{fmt_php(info['withdrawal_fee'])} + $3.50/1.75% + 3% FX"
-    elif fees["local_bank_fee"] > 0:
-        document["inq-fee"].text = f"{fmt_php(info['withdrawal_fee'])} + {fmt_php(fees['local_bank_fee'])} Local Bank"
-    else:
-        document["inq-fee"].text = fmt_php(info["withdrawal_fee"])
-
-    document["history-view-heading"].text = f"Transaction History ({acc.account_type})"
-    tbody = document["tx-history-tbody"]
-    tbody.clear()
-    for tx in acc.transactions:
-        row = html.TR()
-        row <= html.TD(tx.transaction_id, Class="tabular-nums")
-        row <= html.TD(tx.tx_type)
-        row <= html.TD(tx.timestamp, Class="clean-row-meta")
-        row <= html.TD(fmt_php(tx.amount), Class="tabular-nums", style={"textAlign": "right"})
-        row <= html.TD(fmt_php(tx.fee), Class="tabular-nums", style={"textAlign": "right"})
-        row <= html.TD(fmt_php(tx.balance_after), Class="tabular-nums", style={"textAlign": "right", "color": "#0284c7"})
-        tbody <= row
-
-
-def open_card_selector(_ev=None):
-    is_logged_in = bool(service.logged_in_card)
-    for btn in document.select(".bank-card"):
-        cid = btn.attrs["data-card-id"]
-        c = service.CARD_CATALOG.get(cid)
-        if c:
-            pan_els = btn.select(".bank-card-pan")
-            acct_els = btn.select(".bank-card-acct")
-            if pan_els:
-                pan_els[0].text = c["masked_pan"] if is_logged_in else c["full_pan"]
-            if acct_els:
-                acct_lbl = mask_account_number(c["account_number"]) if is_logged_in else c["account_number"]
-                acct_els[0].text = f"Acct #{acct_lbl}"
-        theme = btn.class_name.replace(" selected-card", "")
-        if cid == service.selected_card_id:
-            btn.class_name = theme + " selected-card"
-        else:
-            btn.class_name = theme
-    document["modal-card-selector"].class_name = "modal-backdrop"
-
-
-def close_card_selector(_ev=None):
-    document["modal-card-selector"].class_name = "modal-backdrop hidden"
-
-
-def on_pick_card(btn):
-    cid = btn.attrs["data-card-id"]
-    detected_type = btn.attrs["data-type"]
-    service.logged_in_card = None
-    service.current_account = None
-    service.selected_card_id = cid
-    card = service.CARD_CATALOG[cid]
-    update_card_hardware_labels()
-    close_card_selector()
-
-    document["det-card-title"].text = card["title"]
-    document["det-card-holder"].text = mask_holder_name(card["holder_name"])
-    document["det-card-account"].text = mask_account_number(card["account_number"])
-    document["det-card-pan"].text = card["masked_pan"]
-    if detected_type == "international":
-        document["det-card-meta"].text = f"International Card · {card['network']} · BIN {card['bin']}"
-        document["det-card-classification"].text = "International Card"
-        document["det-card-wd-fee"].text = "$3.50 (₱203) or 1.75%"
-        document["det-card-fx-fee"].text = "3.00% FX Conversion"
-    else:
-        document["det-card-meta"].text = f"Local Card · {card['network']} · BIN {card['bin']}"
-        document["det-card-classification"].text = "Local Card"
-        document["det-card-wd-fee"].text = fmt_php(card["local_bank_fee"])
-        document["det-card-fx-fee"].text = "0.00% (PHP Local)"
-
-    document["card-pin-error"].class_name = "feedback-banner error hidden"
-    document["input-card-pin"].value = ""
-
-    def show_detected_pin():
-        show_screen("screen-card-pin", show_header=False)
-        document["input-card-pin"].focus()
-
-    run_with_loading(
-        "Reading Card Chip...",
-        f"Detecting {card['network']} card classification",
-        550,
-        show_detected_pin,
-        keep_header=False,
-    )
-
-
-def on_enter_card_slot(_ev):
-    if service.current_account:
-        return
-    if service.selected_card_id and service.selected_card_id in service.CARD_CATALOG:
-        for b in document.select(".bank-card"):
-            if b.attrs["data-card-id"] == service.selected_card_id:
-                on_pick_card(b)
-                return
-    open_card_selector()
-
-
-def on_card_pin_login(_ev):
-    document["card-pin-error"].class_name = "feedback-banner error hidden"
-    pin_code = document["input-card-pin"].value
-    card = service.get_active_card()
-
-    def finish():
-        try:
-            acc = service.login(card["account_number"], pin_code, card_id=card["id"])
-            document["input-card-pin"].value = ""
-            update_card_hardware_labels()
-            kind_lbl = "International Card" if card["type"] == "international" else "Local Card"
-            document["atm-holder-name"].text = acc.holder_name
-            document["atm-account-meta"].text = f"{kind_lbl} · {card['masked_pan']}"
-            show_screen("screen-menu", show_header=True)
-        except ATMTransactionError as exc:
-            show_screen("screen-card-pin", show_header=False)
-            document["card-pin-error"].class_name = "feedback-banner error"
-            document["card-pin-error-msg"].text = exc.message
-
-    run_with_loading("Verifying Card PIN...", "Authenticating with card issuer", 700, finish, keep_header=False)
-
-
-def on_manual_login(_ev):
-    document["login-error"].class_name = "feedback-banner error hidden"
-    acc_num = document["input-account-number"].value
-    pin_code = document["input-pin-code"].value
-
-    def finish():
-        try:
-            acc = service.login(acc_num, pin_code)
-            document["input-account-number"].value = ""
-            document["input-pin-code"].value = ""
-            card = service.get_active_card()
-            update_card_hardware_labels()
-            kind_lbl = "International Card" if card["type"] == "international" else "Local Card"
-            document["atm-holder-name"].text = acc.holder_name
-            document["atm-account-meta"].text = f"{kind_lbl} · Account #{mask_account_number(service.logged_in_card)}"
-            show_screen("screen-menu", show_header=True)
-        except ATMTransactionError as exc:
-            show_screen("screen-manual-login", show_header=False)
-            document["login-error"].class_name = "feedback-banner error"
-            document["login-error-msg"].text = exc.message
-
-    run_with_loading("Verifying Credentials...", "Please wait while we access your account", 700, finish, keep_header=False)
-
-
-def trigger_thankyou_and_exit(_ev=None):
-    show_screen("screen-thankyou", show_header=False)
-
-    def back_to_welcome():
-        service.current_account = None
-        service.logged_in_card = None
-        service.selected_card_id = None
-        service.pending_action = None
-        service.pending_amount = None
-        service.last_receipt = None
-        document["input-tx-amount"].value = ""
-        set_receipt_hardware_state(False)
-        update_card_hardware_labels()
-        show_screen("screen-welcome", show_header=False)
-
-    timer.set_timeout(back_to_welcome, 1800)
-
-
-def on_another_yes(_ev):
-    run_with_loading(
-        "Loading Main Menu...",
-        "Please wait a moment",
-        450,
-        lambda: show_screen("screen-menu", show_header=True),
-        keep_header=True,
-    )
-
-
-def prompt_account_type(action_name):
-    service.pending_action = action_name
-    show_screen("screen-account-type", show_header=True)
-
-
-def on_choose_account_type(kind):
-    acc = service.select_account_type(kind)
-    refresh_atm_data()
-    action = service.pending_action
-
-    if action in ("withdraw", "deposit"):
-        document["cash-error"].class_name = "feedback-banner error hidden"
-        document["input-tx-amount"].value = ""
-        if action == "withdraw":
-            document["cash-screen-title"].text = f"Withdraw Cash ({acc.account_type})"
-            document["cash-screen-sub"].text = "Enter withdrawal amount or choose a preset denomination"
-            document["btn-confirm-cash"].text = "Continue"
-        else:
-            document["cash-screen-title"].text = f"Deposit Cash ({acc.account_type})"
-            document["cash-screen-sub"].text = "Enter deposit amount or choose a preset denomination"
-            document["btn-confirm-cash"].text = "Continue"
-        update_cash_fee_preview()
-        run_with_loading(
-            f"Accessing {acc.account_type}...",
-            "Preparing cash terminal",
-            450,
-            lambda: show_screen("screen-cash", show_header=True),
-            keep_header=True,
-        )
-    elif action == "inquire":
-        service.pending_amount = 0.0
-        document["receipt-prompt-summary"].text = f"Balance Inquiry for {acc.account_type} ({acc.masked_account_number})."
-        show_screen("screen-receipt-prompt", show_header=True)
-    elif action == "history":
-        run_with_loading(
-            f"Loading {acc.account_type} Transactions...",
-            "Please wait",
-            450,
-            lambda: show_screen("screen-history", show_header=True),
-            keep_header=True,
-        )
-
-
-def on_confirm_cash(_ev):
-    acc = service.current_account
-    if not acc:
-        return
-    document["cash-error"].class_name = "feedback-banner error hidden"
-    raw_amt = document["input-tx-amount"].value
-    try:
-        amount, fee_info = service.validate_cash_action(raw_amt)
-        service.pending_amount = amount
-        total_debit = round(amount + fee_info["total_fee"], 2) if service.pending_action == "withdraw" else amount
-        op_label = "Withdrawal" if service.pending_action == "withdraw" else "Deposit"
-        document["receipt-prompt-summary"].text = (
-            f"{op_label} of {fmt_php(amount)} from {acc.account_type} "
-            f"(Total Fees: {fmt_php(fee_info['total_fee'])} · Total Debit: {fmt_php(total_debit)})."
-        )
-        show_screen("screen-receipt-prompt", show_header=True)
-    except ATMTransactionError as exc:
-        document["cash-error"].class_name = "feedback-banner error"
-        document["cash-error-msg"].text = exc.message
-
-
-def populate_receipt(tx_type_label, amount, fee_info, avail_balance, ref_id):
-    card = service.get_active_card()
-    acc = service.current_account
-    now_str = datetime.now().strftime("%b %d, %Y %I:%M %p")
-    total_debited = round(amount + fee_info["total_fee"], 2) if service.pending_action == "withdraw" else amount
-
-    service.last_receipt = {
-        "terminal_id": service.terminal_id,
-        "datetime": now_str,
-        "card_pan": card["masked_pan"],
-        "card_type": "International Card" if card["type"] == "international" else "Local Card",
-        "acct_type": acc.account_type,
-        "tx_type": tx_type_label,
-        "amount": amount,
-        "account_fee": fee_info["account_fee"],
-        "local_bank_fee": fee_info["local_bank_fee"],
-        "intl_withdrawal_fee": fee_info["intl_withdrawal_fee"],
-        "fx_conversion_fee": fee_info["fx_conversion_fee"],
-        "is_intl": fee_info["card_type"] == "international",
-        "total_debited": total_debited,
-        "avail_balance": avail_balance,
-        "auth_code": generate_auth_code(),
-        "ref_id": ref_id,
-    }
-    set_receipt_hardware_state(True)
-
-
-def finalize_transaction(wants_receipt):
-    acc = service.current_account
-    action = service.pending_action
-
-    def execute_and_transition():
-        try:
-            if action == "withdraw":
-                amt = service.pending_amount
-                fee_info = service.compute_fees(amt, "withdraw")
-                tx = service.perform_withdrawal(amt)
-                refresh_atm_data()
-                if wants_receipt:
-                    populate_receipt("Cash Withdrawal", amt, fee_info, acc.balance, tx.transaction_id)
-                    document["completed-receipt-hint"].text = "Receipt ready at bottom-left CLAIM RECEIPT slot. Perform another transaction?"
-                else:
-                    document["completed-receipt-hint"].text = "Would you like to perform another transaction?"
-                document["input-tx-amount"].value = ""
-                show_screen("screen-completed", show_header=True)
-            elif action == "deposit":
-                amt = service.pending_amount
-                fee_info = service.compute_fees(amt, "deposit")
-                tx = service.perform_deposit(amt)
-                refresh_atm_data()
-                if wants_receipt:
-                    populate_receipt("Cash Deposit", amt, fee_info, acc.balance, tx.transaction_id)
-                    document["completed-receipt-hint"].text = "Receipt ready at bottom-left CLAIM RECEIPT slot. Perform another transaction?"
-                else:
-                    document["completed-receipt-hint"].text = "Would you like to perform another transaction?"
-                document["input-tx-amount"].value = ""
-                show_screen("screen-completed", show_header=True)
-            elif action == "inquire":
-                refresh_atm_data()
-                if wants_receipt:
-                    fee_info = service.compute_fees(0.0, "inquire")
-                    populate_receipt("Balance Inquiry", 0.0, fee_info, acc.balance, f"INQ-{acc.account_number[-3:]}")
-                    document["inq-receipt-note"].text = "Receipt ready at bottom-left CLAIM RECEIPT slot"
-                else:
-                    document["inq-receipt-note"].text = "Account funds and applicable limits"
-                show_screen("screen-inquire", show_header=True)
-        except ATMTransactionError as exc:
-            show_screen("screen-cash", show_header=True)
-            document["cash-error"].class_name = "feedback-banner error"
-            document["cash-error-msg"].text = exc.message
-
-    run_with_loading(
-        "Processing Transaction...",
-        "Finalizing with ExpressBank host",
-        700,
-        execute_and_transition,
-        keep_header=True,
-    )
-
-
-def open_receipt_modal(_ev):
-    rec = service.last_receipt
-    if not rec:
-        return
-    service.last_receipt = None
-    set_receipt_hardware_state(False)
-    document["rec-terminal-id"].text = rec["terminal_id"]
-    document["rec-datetime"].text = rec["datetime"]
-    document["rec-card-pan"].text = rec["card_pan"]
-    document["rec-card-type"].text = rec["card_type"]
-    document["rec-acct-type"].text = rec["acct_type"]
-    document["rec-tx-type"].text = rec["tx_type"]
-    document["rec-amount"].text = fmt_php(rec["amount"])
-    document["rec-acct-fee"].text = fmt_php(rec["account_fee"])
-
-    if rec["is_intl"] and rec["tx_type"] == "Cash Withdrawal":
-        document["rec-local-fee-row"].class_name = "receipt-line hidden"
-        document["rec-intl-fee-row"].class_name = "receipt-line"
-        document["rec-fx-fee-row"].class_name = "receipt-line"
-        document["rec-intl-fee"].text = fmt_php(rec["intl_withdrawal_fee"])
-        document["rec-fx-fee"].text = fmt_php(rec["fx_conversion_fee"])
-    elif rec["local_bank_fee"] > 0 and rec["tx_type"] == "Cash Withdrawal":
-        document["rec-local-fee-row"].class_name = "receipt-line"
-        document["rec-intl-fee-row"].class_name = "receipt-line hidden"
-        document["rec-fx-fee-row"].class_name = "receipt-line hidden"
-        document["rec-local-fee"].text = fmt_php(rec["local_bank_fee"])
-    else:
-        document["rec-local-fee-row"].class_name = "receipt-line hidden"
-        document["rec-intl-fee-row"].class_name = "receipt-line hidden"
-        document["rec-fx-fee-row"].class_name = "receipt-line hidden"
-
-    document["rec-total-debited"].text = fmt_php(rec["total_debited"])
-    document["rec-avail-balance"].text = fmt_php(rec["avail_balance"])
-    document["rec-auth-code"].text = rec["auth_code"]
-    document["rec-ref-id"].text = rec["ref_id"]
-
-    document["modal-receipt"].class_name = "modal-backdrop"
-
-
-def close_receipt_modal(_ev):
-    document["modal-receipt"].class_name = "modal-backdrop hidden"
-
-
-def on_card_pin_keydown(ev):
-    if getattr(ev, "key", "") == "Enter" or getattr(ev, "keyCode", 0) == 13:
-        ev.preventDefault()
-        on_card_pin_login(ev)
-
-
-def on_manual_keydown(ev):
-    if getattr(ev, "key", "") == "Enter" or getattr(ev, "keyCode", 0) == 13:
-        ev.preventDefault()
-        on_manual_login(ev)
-
-
-for bar in document.select(".carousel-bar"):
-    def bind_bar(b):
-        def h(_ev):
-            update_carousel(int(b.attrs["data-slide"]))
-        b.bind("click", h)
-    bind_bar(bar)
-
-for cbtn in document.select(".bank-card"):
-    def bind_card(b):
-        def h(_ev):
-            on_pick_card(b)
-        b.bind("click", h)
-    bind_card(cbtn)
-
-document["btn-welcome-select-card"].bind("click", open_card_selector)
-document["btn-welcome-manual"].bind("click", lambda _e: show_screen("screen-manual-login", show_header=False))
-document["btn-manual-back"].bind("click", lambda _e: show_screen("screen-welcome", show_header=False))
-
-document["btn-select-card"].bind("click", open_card_selector)
-document["btn-close-card-modal"].bind("click", close_card_selector)
-document["btn-enter-card"].bind("click", on_enter_card_slot)
-
-document["btn-card-login"].bind("click", on_card_pin_login)
-document["input-card-pin"].bind("keydown", on_card_pin_keydown)
-document["btn-card-pin-cancel"].bind("click", lambda _e: show_screen("screen-welcome", show_header=False))
-document["btn-switch-card-in-pin"].bind("click", open_card_selector)
-
-document["btn-login"].bind("click", on_manual_login)
-document["input-account-number"].bind("keydown", on_manual_keydown)
-document["input-pin-code"].bind("keydown", on_manual_keydown)
-
-document["btn-logout"].bind("click", trigger_thankyou_and_exit)
-
-document["opt-withdraw"].bind("click", lambda _e: prompt_account_type("withdraw"))
-document["opt-deposit"].bind("click", lambda _e: prompt_account_type("deposit"))
-document["opt-inquire"].bind("click", lambda _e: prompt_account_type("inquire"))
-document["opt-history"].bind("click", lambda _e: prompt_account_type("history"))
-
-document["btn-choose-savings"].bind("click", lambda _e: on_choose_account_type("savings"))
-document["btn-choose-checking"].bind("click", lambda _e: on_choose_account_type("checking"))
-document["btn-cancel-acct-type"].bind("click", lambda _e: show_screen("screen-menu", show_header=True))
-
-document["btn-back-from-cash"].bind("click", lambda _e: show_screen("screen-menu", show_header=True))
-document["btn-confirm-cash"].bind("click", on_confirm_cash)
-document["input-tx-amount"].bind("input", update_cash_fee_preview)
-
-document["btn-receipt-yes"].bind("click", lambda _e: finalize_transaction(True))
-document["btn-receipt-no"].bind("click", lambda _e: finalize_transaction(False))
-
-document["btn-claim-receipt"].bind("click", open_receipt_modal)
-document["btn-close-receipt"].bind("click", close_receipt_modal)
-document["btn-print-receipt"].bind("click", lambda _e: window.print())
-
-for ybtn in document.select(".btn-another-yes"):
-    ybtn.bind("click", on_another_yes)
-
-for nbtn in document.select(".btn-another-no"):
-    nbtn.bind("click", trigger_thankyou_and_exit)
-
-for qbtn in document.select(".quick-amt"):
-    def bind_q(b):
-        def h(_ev):
-            document["input-tx-amount"].value = b.attrs["data-amt"]
-            update_cash_fee_preview()
-        b.bind("click", h)
-    bind_q(qbtn)
-
-for kbtn in document.select(".num-key"):
-    def bind_k(b):
-        def h(_ev):
-            cur = document["input-tx-amount"].value
-            document["input-tx-amount"].value = cur + b.attrs["data-key"]
-            update_cash_fee_preview()
-        b.bind("click", h)
-    bind_k(kbtn)
-
-
-def clear_tx_amount(_ev):
-    document["input-tx-amount"].value = ""
-    update_cash_fee_preview()
-
-
-document["key-clear"].bind("click", clear_tx_amount)
-  </script>
+  {% endif %}
 
 </body>
 </html>

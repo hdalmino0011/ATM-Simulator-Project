@@ -3,7 +3,8 @@
 **Course:** P ELEC 1 - Object-Oriented Programming (Python and Django)  
 **Institution:** Cebu Technological University — Main Campus (CCICT)  
 **Approved Project Option:** Option C — ATM Simulator  
-**Languages & Technologies Used:** Strictly **Python, HTML, and CSS** (Django backend + Brython browser OOP runtime, zero code comments, pure inline SVG vector icons)
+**Languages & Technologies Used:** Strictly **Python, HTML, and CSS** (100% offline-capable Django HTML-form backend + GitHub Pages static mirror, zero JavaScript/TypeScript, zero APIs, zero code comments, pure inline SVG vector icons)  
+**Full System Documentation PDF:** [`ExpressBank_ATM_System_Documentation.pdf`](./ExpressBank_ATM_System_Documentation.pdf) *(covers creation order from the first file created, complete file tree, how all files connect together, UML diagram, OOP mapping, fee model, and 6 verified test cases)*
 
 ---
 
@@ -13,9 +14,9 @@
 | :--- | :--- | :--- |
 | **April Dianne Calvo** | Project Lead & Documentation Specialist | Led project planning, system workflow alignment with Part III & Part IV rules, UML class diagramming, and documentation of test cases. |
 | **Hanz Dee Dalmino** | Lead Python OOP Architect | Designed the `Account` parent class, encapsulation `@property` getters (`masked_account_number`, `balance`, `transactions`), strict `verify_pin()` enforcement, and custom exception hierarchy (`ATMTransactionError`). |
-| **Diana Sismar** | Inheritance & Polymorphism Developer | Implemented the `SavingsAccount` and `CheckingAccount` child classes and overridden `withdraw()` and `get_max_withdrawable()` methods enforcing maintaining balances, limits, and fees. |
-| **Kristof Glendale Badayos** | Django Views, Routing & Session Engineer | Built `ATMService`, `Transaction` class, local vs. international fee computation, `atm_app/views.py`, `atm_app/urls.py`, multi-account strict credential verification, and session/local state serialization. |
-| **Steve Niño Larino** | Frontend UI/UX (HTML & CSS) & QA Tester | Designed the Realistic Metallic Black ATM kiosk casing paired with the White & Light-Blue display UI (`style.css` and `index.html`), single-viewport scaling, welcome carousel, physical card/receipt hardware deck, and SVG vector icons. |
+| **Diana Sismar** | Inheritance & Polymorphism Developer | Implemented the `SavingsAccount` and `CheckingAccount` child classes and overridden `validate_withdrawal()`, `withdraw()`, and `get_max_withdrawable()` methods enforcing maintaining balances, limits, and fees. |
+| **Kristof Glendale Badayos** | Django Views, Routing & Session Engineer | Built `ATMService`, `Transaction` class, local vs. international fee computation, `atm_app/views.py`, `atm_app/urls.py`, multi-account strict credential verification, and signed-cookie session serialization. |
+| **Steve Niño Larino** | Frontend UI/UX (HTML & CSS) & QA Tester | Designed the Realistic Metallic Black ATM kiosk casing paired with the White & Light-Blue display UI (`atm_app/static/atm/style.css`, `atm_app/templates/atm/index.html`, `style.css`, `index.html`), single-viewport scaling, pure-CSS welcome carousel, physical card/receipt hardware deck, and SVG vector icons. |
 
 ---
 
@@ -25,29 +26,33 @@ The **ExpressBank ATM Simulator** is a realistic, single-viewport kiosk Automate
 
 ### Key System Features & Updates
 
-1. **Kiosk Visual Design & Single-Viewport Layout**
+1. **Native Offline-Capable Django HTML-Form Architecture (Defense-Ready)**
+   - Running `python manage.py runserver` serves `atm_app/templates/atm/index.html` and `atm_app/static/atm/style.css` completely offline with **zero internet/CDN dependencies** and **zero JavaScript**.
+   - Every user action submits a real Django `<form method="post">` protected with `{% csrf_token %}` across 11 named URL routes in `atm_app/urls.py`, executed by `atm_app/views.py` directly against the Python OOP classes in `atm_app/oop_models.py`.
+   - `atm_project/settings.py` scopes static assets strictly to `atm_app/static/` (never exposing `.py` source files) and stores state in signed HTTP-only session cookies with `DATABASES = {}`.
+
+2. **Kiosk Visual Design & Single-Viewport Layout**
    - **Realistic Metallic Black ATM Machine:** Deep dark metallic gradient casing (`linear-gradient(145deg, #1a1a1a, #0d0d0d, #262626)`), recessed screen bezel, and physical bottom hardware modules.
    - **White & Light-Blue Inner Screen UI:** Crisp white (`#ffffff`) and sky-blue (`#f0f9ff`, `#e0f2fe`, `#0284c7`) inner ATM interface and card selector drawer for clear legibility.
    - **No-Scroll Viewport Fit:** Responsive `clamp()` heights and compact hardware spacing keep the top terminal fascia, ATM monitor, and bottom hardware controls (`CLAIM RECEIPT`, `Select Card`, `ENTER CARD HERE`) visible at once without vertical scrolling.
 
-2. **Dynamic Welcome Screen & Hardware Deck Controls**
-   - **Welcome Carousel:** Displays *"Welcome to ExpressBank ATM"* over a 5-second automatic sliding banner (*"Fast, Secure, and Reliable Transactions"*, *"24/7 Access to Your Funds"*, *"International Card Accepted Here"*, *"Your Security is Our Priority"*).
+3. **Dynamic Welcome Screen & Hardware Deck Controls**
+   - **Welcome Carousel:** Displays *"Welcome to ExpressBank ATM"* over a 5-second automatic sliding banner (*"Fast, Secure, and Reliable Transactions"*, *"24/7 Access to Your Funds"*, *"International Card Accepted Here"*, *"Your Security is Our Priority"*), powered by pure CSS keyframes in Django offline mode.
    - **Bottom-Right (`ENTER CARD HERE`):** Triggers card insertion / chip reading and transitions to the **Card Detected** PIN screen.
    - **Bottom-Center (`Select Card`):** Opens a 4-card visual drawer displaying realistic bank cards with fixed network logos (**Card 1: Mastercard**, **Card 2: Visa**, **Card 3: Mastercard**, **Card 4: BancNet**), EMV chip, validity date, card number, cardholder name, and account number — without fee text or Local/International labels on the physical card faces.
    - **Bottom-Left (`CLAIM RECEIPT`):** Remains disabled (`"No Transaction"`) until a user chooses **Yes** at the receipt prompt. Once clicked, it displays the formatted transaction slip **once** and immediately resets back to disabled (`"No Transaction"`).
 
-3. **Card Information Visibility & Last-4-Digit Privacy Masking**
+4. **Card Information Visibility & Last-4-Digit Privacy Masking**
    - **Before Login (`Select Card` Drawer):** Full card numbers and account numbers are visible so users can inspect and choose a card. Local vs. International classification is detected internally by the ATM after insertion and is not tied to whether a card displays a Mastercard, Visa, or BancNet logo.
    - **Card Detected & Logged-In Dashboard:** Card PANs and account numbers are covered/masked to show **only the last 4 digits** (`**** **** **** 0248`, `*****0248`) along with masked cardholder initials before PIN entry, and remain masked throughout the logged-in header, Balance Inquiry, hardware slot status, receipts, and any post-login card view.
 
-4. **Strict Assigned PIN Authentication (4-Digit & 6-Digit Accounts)**
+5. **Strict Assigned PIN Authentication (4-Digit & 6-Digit Accounts)**
    - PIN fields use a clean **`Enter PIN here`** placeholder with **no example PINs** displayed anywhere in the UI, paired with the helper note: *"Enter your 6-digit PIN, or press Enter if your PIN has fewer than 6 digits."*
    - Submitting an empty PIN on the **Card Detected** screen displays *"Please enter your PIN code."*
    - Each cardholder account has a **unique assigned PIN** (some 6-digit, some 4-digit).
    - `Account.verify_pin()` and `ATMService.login()` strictly require an exact digit-for-digit match on the account's assigned PIN — any wrong, shorter, longer, whitespace-padded, or non-numeric PIN is strictly rejected.
-   - Manual submission only via **Enter** key or clicking **Enter ATM**.
 
-5. **Predefined Cardholder Accounts & Assigned PINs**
+6. **Predefined Cardholder Accounts & Assigned PINs**
 
    | Card Profile | Cardholder | Network & Detected Classification | Account Number | Assigned PIN | Savings Start | Checking Start | Local / Intl Withdrawal Fee Rule |
    | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -56,18 +61,50 @@ The **ExpressBank ATM Simulator** is a realistic, single-viewport kiosk Automate
    | **GlobalPass Platinum Travel** | April Dianne Calvo | **Mastercard** · International (`453288`) | `300000814` (`*****0814`) | `090525` *(6 digits)* | `₱ 45,000.00` | `₱ 60,000.00` | `max($3.50, 1.75%)` + `3.00%` FX Fee |
    | **CitiReach Classic ATM** | Diana Sismar | **BancNet** · International (`529104`) | `400000932` (`*****0932`) | `9327` *(4 digits)* | `₱ 30,000.00` | `₱ 40,000.00` | `max($3.50, 1.75%)` + `3.00%` FX Fee |
 
-6. **Account Types, Fee Breakdown & Receipt Prompt Flow**
+7. **Account Types, Fee Breakdown & Receipt Prompt Flow**
    - Every operation prompts for **Account Type**:
      - **Savings Account:** `₱ 500.00` maintaining balance · `₱ 20,000.00` max withdrawal limit · `₱ 0.00` account fee.
      - **Checking Account:** `₱ 0.00` maintaining balance · `₱ 50,000.00` max withdrawal limit · `₱ 15.00` account fee.
-   - Cash withdrawals display a live fee preview (account fee + local bank fee or international withdrawal + 3% FX conversion fee) and ask **"Do you want a receipt?"** (`Yes` / `No`) before finalizing.
+   - Cash withdrawals display a fee preview (account fee + local bank fee or international withdrawal + 3% FX conversion fee) and ask **"Do you want a receipt?"** (`Yes` / `No`) before finalizing.
    - Strictly rejects empty, non-numeric (`abc`, `nan`, `inf`), zero/negative amounts, limit violations, maintaining balance violations, and overdrafts while preserving the exact balance.
 
 ---
 
-## 3. Setup and Run Instructions
+## 3. Clean Repository File Tree
 
-### Option A: Run with Django Development Server
+```text
+ATM-Simulator-Project/
+├── manage.py
+├── atm_project/
+│   ├── __init__.py
+│   ├── settings.py
+│   ├── urls.py
+│   └── wsgi.py
+├── atm_app/
+│   ├── __init__.py
+│   ├── oop_models.py
+│   ├── urls.py
+│   ├── views.py
+│   ├── static/
+│   │   └── atm/
+│   │       └── style.css
+│   └── templates/
+│       └── atm/
+│           └── index.html
+├── index.html
+├── style.css
+├── ExpressBank_ATM_System_Documentation.pdf
+├── README.md
+├── .gitignore
+├── metadata.json
+└── package.json
+```
+
+---
+
+## 4. Setup and Run Instructions
+
+### Option A: Run Locally Offline with Django (Recommended for Defense & Grading)
 1. **Create and Activate a Virtual Environment (Optional):**
    ```bash
    python -m venv venv
@@ -80,33 +117,33 @@ The **ExpressBank ATM Simulator** is a realistic, single-viewport kiosk Automate
    ```bash
    pip install django
    ```
-3. **Run the Server (No Database Migrations Required):**
+3. **Run the Local Offline Server (No Database Migrations Required):**
    ```bash
    python manage.py runserver
    ```
 4. **Open in Browser:**
    Visit `http://127.0.0.1:8000/` in your browser.
 
-### Option B: Static / GitHub Pages Browser Execution
-- Hosting the `main` branch on **GitHub Pages** (`https://hdalmino0011.github.io/ATM-Simulator-Project/`) executes the exact same Python OOP classes (`Account`, `SavingsAccount`, `CheckingAccount`, `Transaction`, `ATMService`, and `ATMTransactionError`) directly in the browser via Brython using `index.html` and `style.css`.
-- For local static preview without Django, run Python's built-in HTTP server (`python3 -m http.server 3000 --bind 0.0.0.0`).
-- **Clean & Safe Public Repository:** Zero TypeScript/JavaScript source files, zero API key / `.env` files (`.env.example` removed), zero unused database files (`db.sqlite3` removed and `DATABASES = {}` configured), and zero temporary media attachments exist in the repository.
+### Option B: Static / GitHub Pages Browser Preview
+- Hosting the `main` branch on **GitHub Pages** (`https://hdalmino0011.github.io/ATM-Simulator-Project/`) executes the mirrored Python OOP logic (`index.html` + `style.css`) directly in the browser for quick online preview.
+- For local static preview without Django, run `python3 -m http.server 3000 --bind 0.0.0.0`.
+- **Clean & Safe Public Repository:** Zero TypeScript/JavaScript source files, zero API key / `.env` files, zero unused database files (`db.sqlite3` removed and `DATABASES = {}` configured), and zero temporary media uploads.
 
 ---
 
-## 4. Mandatory Python OOP Requirements Mapping (Part III)
+## 5. Mandatory Python OOP Requirements Mapping (Part III)
 
 | Mandatory OOP Concept | Python File | Class(es) Involved | Implementation Details |
 | :--- | :--- | :--- | :--- |
-| **1. Classes and Objects** | `atm_app/oop_models.py` | `Account`, `SavingsAccount`, `CheckingAccount`, `Transaction`, `ATMService` | Five meaningful classes with attributes and methods instantiated and used in authentication, deposit, withdrawal, fee calculation, balance inquiry, and transaction history workflows. |
+| **1. Classes and Objects** | `atm_app/oop_models.py` | `Account`, `SavingsAccount`, `CheckingAccount`, `Transaction`, `ATMService` | Five meaningful classes instantiated and invoked directly by Django views (`atm_app/views.py`) across authentication, deposit, withdrawal, fee calculation, balance inquiry, and transaction history workflows. |
 | **2. Encapsulation** | `atm_app/oop_models.py` | `Account`, `Transaction` | Internal attributes (`_account_number`, `_holder_name`, `_pin`, `_balance`, `_account_type`, `_transactions`) are protected and accessed via `@property` getters (`account_number`, `masked_account_number`, `holder_name`, `balance`, `account_type`, `transactions`) and validated mutators (`deposit()`, `withdraw()`, `verify_pin()`). |
 | **3. Inheritance** | `atm_app/oop_models.py` | Parent: `Account`<br>Children: `SavingsAccount`, `CheckingAccount` | `SavingsAccount` and `CheckingAccount` inherit from `Account` (`"is-a"` relationship) via `super().__init__()` and share `deposit()`, `inquire_balance()`, `verify_pin()`, `parse_positive_amount()`, and `_record_transaction()`. |
-| **4. Polymorphism** | `atm_app/oop_models.py` | `SavingsAccount`, `CheckingAccount` | Both child classes override `withdraw(raw_amount, extra_fee=0.0)` and `get_max_withdrawable()` through a common `Account` interface invoked by `ATMService.perform_withdrawal()`, producing distinct rules and balances based on account tier. |
+| **4. Polymorphism** | `atm_app/oop_models.py` | `SavingsAccount`, `CheckingAccount` | Both child classes override `validate_withdrawal()`, `withdraw(raw_amount, extra_fee=0.0)`, and `get_max_withdrawable()` through a common `Account` interface invoked by `ATMService`, producing distinct rules and balances based on account tier. |
 | **5. Exception Handling** | `atm_app/oop_models.py` & `atm_app/views.py` | `ATMTransactionError`, `InvalidAmountError`, `InsufficientFundsError`, `WithdrawalLimitError`, `MaintainingBalanceError` | Custom exception hierarchy catches invalid PINs, empty/non-numeric/zero/negative amounts, per-transaction limit violations, maintaining balance violations, and overdrafts while preserving the exact account balance after errors. |
 
 ---
 
-## 5. UML Class Diagram
+## 6. UML Class Diagram
 
 ```text
 +---------------------------------------------------------------+
@@ -192,7 +229,7 @@ InvalidAmountError  InsufficientFundsError  WithdrawalLimitError  MaintainingBal
 
 ---
 
-## 6. Six (6) Documented Test Cases Report (Part VI)
+## 7. Six (6) Documented Test Cases Report (Part VI)
 
 | Case ID | Test Type | Scenario | User Input | Expected Result | Actual Result | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -205,7 +242,7 @@ InvalidAmountError  InsufficientFundsError  WithdrawalLimitError  MaintainingBal
 
 ---
 
-## 7. Known Persistence & Data Reset Limitations (Part IV)
+## 8. Known Persistence & Data Reset Limitations (Part IV)
 
 - Per **Part IV (Django Integration and Development Rules)**, a relational database is **not required**.
 - Account balances and session transactions are persisted in **Django signed cookie sessions** (`request.session`) and browser **JSON Local Storage** (`expressbank_kiosk_atm_v9`).

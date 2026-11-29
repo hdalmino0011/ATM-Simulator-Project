@@ -1,8 +1,9 @@
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = "django-insecure-expressbank-atm-simulator-key"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "django-insecure-local-dev-only-expressbank-atm")
 
 DEBUG = True
 
@@ -55,6 +56,5 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
-STATICFILES_DIRS = [BASE_DIR]
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
