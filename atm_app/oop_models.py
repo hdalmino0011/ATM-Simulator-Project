@@ -57,6 +57,18 @@ class Transaction:
     def timestamp(self):
         return self._timestamp
 
+    @property
+    def formatted_amount(self):
+        return f"{self._amount:,.2f}"
+
+    @property
+    def formatted_fee(self):
+        return f"{self._fee:,.2f}"
+
+    @property
+    def formatted_balance_after(self):
+        return f"{self._balance_after:,.2f}"
+
     def to_dict(self):
         return {
             "transaction_id": self._transaction_id,
@@ -122,13 +134,9 @@ class Account:
     def balance(self):
         return self._balance
 
-    # ==========================================
-    # BAG-ONG DUGANG (Para sa Comma Formatting)
-    # ==========================================
     @property
     def formatted_balance(self):
         return f"{self._balance:,.2f}"
-    # ==========================================
 
     @property
     def account_type(self):

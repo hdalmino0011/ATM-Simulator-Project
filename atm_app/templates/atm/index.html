@@ -1,4 +1,5 @@
 {% load static %}
+{% load humanize %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -341,7 +342,7 @@
               <div>
                 <h2 class="screen-section-heading">{% if pending_action == "deposit" %}Deposit Cash{% else %}Withdraw Cash{% endif %}</h2>
                 <p class="screen-section-sub" style="margin-bottom: 0;">
-                  {% if pending_action == "deposit" %}Deposit into {{ active_account.account_type }} · Current Balance: ₱ {{ active_account.balance|floatformat:2 }}{% else %}Withdraw from {{ active_account.account_type }} · Max Withdrawable: ₱ {{ inquiry.max_withdrawable|floatformat:2 }}{% endif %}
+                  {% if pending_action == "deposit" %}Deposit into {{ active_account.account_type }} · Current Balance: ₱ {{ active_account.balance|floatformat:2|intcomma }}{% else %}Withdraw from {{ active_account.account_type }} · Max Withdrawable: ₱ {{ inquiry.max_withdrawable|floatformat:2|intcomma }}{% endif %}
                 </p>
               </div>
               <form method="post" action="{% url 'navigate' %}">
@@ -396,21 +397,21 @@
                   </div>
                   <div class="fee-preview-row">
                     <span>Account Processing Fee</span>
-                    <span class="tabular-nums">₱ {{ fees.account_fee|floatformat:2 }}</span>
+                    <span class="tabular-nums">₱ {{ fees.account_fee|floatformat:2|intcomma }}</span>
                   </div>
                   <div class="fee-preview-row">
                     <span>{% if fees.card_type == "international" %}International Fee ($3.50/1.75%){% else %}Local Bank Fee{% endif %}</span>
-                    <span class="tabular-nums">₱ {% if fees.card_type == "international" %}{{ fees.intl_withdrawal_fee|floatformat:2 }}{% else %}{{ fees.local_bank_fee|floatformat:2 }}{% endif %}</span>
+                    <span class="tabular-nums">₱ {% if fees.card_type == "international" %}{{ fees.intl_withdrawal_fee|floatformat:2|intcomma }}{% else %}{{ fees.local_bank_fee|floatformat:2|intcomma }}{% endif %}</span>
                   </div>
                   {% if fees.card_type == "international" %}
                   <div class="fee-preview-row">
                     <span>Foreign Currency Conversion (3%)</span>
-                    <span class="tabular-nums">₱ {{ fees.fx_conversion_fee|floatformat:2 }}</span>
+                    <span class="tabular-nums">₱ {{ fees.fx_conversion_fee|floatformat:2|intcomma }}</span>
                   </div>
                   {% endif %}
                   <div class="fee-preview-row total">
                     <span>Estimated Total Debit</span>
-                    <span class="tabular-nums">₱ {{ estimated_total_debit|floatformat:2 }}</span>
+                    <span class="tabular-nums">₱ {{ estimated_total_debit|floatformat:2|intcomma }}</span>
                   </div>
                 </div>
                 {% endif %}
@@ -423,15 +424,15 @@
                   </div>
                   <div class="fee-preview-row">
                     <span>Current Balance</span>
-                    <span class="tabular-nums">₱ {{ inquiry.balance|floatformat:2 }}</span>
+                    <span class="tabular-nums">₱ {{ inquiry.balance|floatformat:2|intcomma }}</span>
                   </div>
                   <div class="fee-preview-row">
                     <span>Maintaining Balance</span>
-                    <span class="tabular-nums">₱ {{ inquiry.maintaining_balance|floatformat:2 }}</span>
+                    <span class="tabular-nums">₱ {{ inquiry.maintaining_balance|floatformat:2|intcomma }}</span>
                   </div>
                   <div class="fee-preview-row">
                     <span>Max Withdrawable</span>
-                    <span class="tabular-nums">₱ {{ inquiry.max_withdrawable|floatformat:2 }}</span>
+                    <span class="tabular-nums">₱ {{ inquiry.max_withdrawable|floatformat:2|intcomma }}</span>
                   </div>
                 </div>
               </div>
@@ -521,21 +522,21 @@
                   <div class="clean-row-title">Current Balance</div>
                   <div class="clean-row-meta">Total funds available</div>
                 </div>
-                <span class="tabular-nums" style="font-size: 1.15rem; font-weight: 700; color: #0284c7;">₱ {{ inquiry.balance|floatformat:2 }}</span>
+                <span class="tabular-nums" style="font-size: 1.15rem; font-weight: 700; color: #0284c7;">₱ {{ inquiry.balance|floatformat:2|intcomma }}</span>
               </li>
               <li class="clean-row-item">
                 <div>
                   <div class="clean-row-title">Available for Withdrawal</div>
                   <div class="clean-row-meta">Maximum single withdrawal allowed</div>
                 </div>
-                <span class="tabular-nums">₱ {{ inquiry.max_withdrawable|floatformat:2 }}</span>
+                <span class="tabular-nums">₱ {{ inquiry.max_withdrawable|floatformat:2|intcomma }}</span>
               </li>
               <li class="clean-row-item">
                 <div>
                   <div class="clean-row-title">Maintaining Balance</div>
                   <div class="clean-row-meta">Minimum required balance</div>
                 </div>
-                <span class="tabular-nums">₱ {{ inquiry.maintaining_balance|floatformat:2 }}</span>
+                <span class="tabular-nums">₱ {{ inquiry.maintaining_balance|floatformat:2|intcomma }}</span>
               </li>
               <li class="clean-row-item">
                 <div>
@@ -584,10 +585,10 @@
                     <td>{{ tx.tx_type }}</td>
                     <td class="tabular-nums">{{ tx.timestamp }}</td>
                     <td class="tabular-nums" style="text-align: right; font-weight: 600; color: {% if tx.tx_type == 'Withdrawal' %}#dc2626{% else %}#059669{% endif %};">
-                      {% if tx.tx_type == "Withdrawal" %}-{% else %}+{% endif %}₱ {{ tx.amount|floatformat:2 }}
+                      {% if tx.tx_type == "Withdrawal" %}-{% else %}+{% endif %}₱ {{ tx.amount|floatformat:2|intcomma }}
                     </td>
-                    <td class="tabular-nums" style="text-align: right;">₱ {{ tx.fee|floatformat:2 }}</td>
-                    <td class="tabular-nums" style="text-align: right; font-weight: 600;">₱ {{ tx.balance_after|floatformat:2 }}</td>
+                    <td class="tabular-nums" style="text-align: right;">₱ {{ tx.fee|floatformat:2|intcomma }}</td>
+                    <td class="tabular-nums" style="text-align: right; font-weight: 600;">₱ {{ tx.balance_after|floatformat:2|intcomma }}</td>
                   </tr>
                   {% empty %}
                   <tr>
@@ -786,38 +787,38 @@
       </div>
       <div class="receipt-line">
         <span>Amount</span>
-        <span>₱ {{ claimed_receipt.amount|floatformat:2 }}</span>
+        <span>₱ {{ claimed_receipt.amount|floatformat:2|intcomma }}</span>
       </div>
       <div class="receipt-line">
         <span>Account Fee</span>
-        <span>₱ {{ claimed_receipt.account_fee|floatformat:2 }}</span>
+        <span>₱ {{ claimed_receipt.account_fee|floatformat:2|intcomma }}</span>
       </div>
       {% if claimed_receipt.local_bank_fee > 0 %}
       <div class="receipt-line">
         <span>Local Bank Fee</span>
-        <span>₱ {{ claimed_receipt.local_bank_fee|floatformat:2 }}</span>
+        <span>₱ {{ claimed_receipt.local_bank_fee|floatformat:2|intcomma }}</span>
       </div>
       {% endif %}
       {% if claimed_receipt.is_intl %}
       <div class="receipt-line">
         <span>International Fee ($3.50/1.75%)</span>
-        <span>₱ {{ claimed_receipt.intl_withdrawal_fee|floatformat:2 }}</span>
+        <span>₱ {{ claimed_receipt.intl_withdrawal_fee|floatformat:2|intcomma }}</span>
       </div>
       <div class="receipt-line">
         <span>FX Conversion Fee (3.00%)</span>
-        <span>₱ {{ claimed_receipt.fx_conversion_fee|floatformat:2 }}</span>
+        <span>₱ {{ claimed_receipt.fx_conversion_fee|floatformat:2|intcomma }}</span>
       </div>
       {% endif %}
       <div class="receipt-line emphasis">
         <span>Total Amount Debited</span>
-        <span>₱ {{ claimed_receipt.total_debited|floatformat:2 }}</span>
+        <span>₱ {{ claimed_receipt.total_debited|floatformat:2|intcomma }}</span>
       </div>
 
       <div class="receipt-divider"></div>
 
       <div class="receipt-line emphasis">
         <span>Available Balance</span>
-        <span>₱ {{ claimed_receipt.avail_balance|floatformat:2 }}</span>
+        <span>₱ {{ claimed_receipt.avail_balance|floatformat:2|intcomma }}</span>
       </div>
       <div class="receipt-line">
         <span>Authorization Code</span>
