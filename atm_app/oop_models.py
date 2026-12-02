@@ -122,6 +122,14 @@ class Account:
     def balance(self):
         return self._balance
 
+    # ==========================================
+    # BAG-ONG DUGANG (Para sa Comma Formatting)
+    # ==========================================
+    @property
+    def formatted_balance(self):
+        return f"{self._balance:,.2f}"
+    # ==========================================
+
     @property
     def account_type(self):
         return self._account_type
@@ -641,4 +649,4 @@ class ATMService:
             logged_in_card=data.get("logged_in_card"),
             selected_card_id=data.get("selected_card_id"),
             terminal_id=data.get("terminal_id"),
-        )
+        )   
