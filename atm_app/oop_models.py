@@ -24,29 +24,6 @@ class MaintainingBalanceError(ATMTransactionError):
     pass
 
 
-def mask_account_number(acc_num):
-    s = str(acc_num or "").strip()
-    if len(s) <= 4:
-        return s
-    return ("*" * (len(s) - 4)) + s[-4:]
-
-
-def mask_holder_name(name):
-    parts = str(name or "").strip().split()
-    if not parts:
-        return "Protected"
-    return " ".join((p[0] + ("*" * max(2, len(p) - 1))) for p in parts)
-
-
-def generate_terminal_id():
-    return f"EB-ATM-{random.randint(1040, 9899)}"
-
-
-def generate_auth_code():
-    chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    return "AUTH-" + "".join(random.choice(chars) for _ in range(5))
-
-
 class Transaction:
     def __init__(self, transaction_id, tx_type, amount, fee, balance_after, timestamp=None):
         self._transaction_id = str(transaction_id)
@@ -115,13 +92,27 @@ class Account:
         self._account_type = account_type
         self._transactions = list(transactions) if transactions else []
 
+    @staticmethod
+    def mask_account_number(acc_num):
+        s = str(acc_num or "").strip()
+        if len(s) <= 4:
+            return s
+        return ("*" * (len(s) - 4)) + s[-4:]
+
+    @staticmethod
+    def mask_holder_name(name):
+        parts = str(name or "").strip().split()
+        if not parts:
+            return "Protected"
+        return " ".join((p[0] + ("*" * max(2, len(p) - 1))) for p in parts)
+
     @property
     def account_number(self):
         return self._account_number
 
     @property
     def masked_account_number(self):
-        return mask_account_number(self._account_number)
+        return self.mask_account_number(self._account_number)
 
     @property
     def holder_name(self):
@@ -357,8 +348,20 @@ class ATMService:
         self.active_type = active_type if active_type in ("savings", "checking") else "savings"
         self.logged_in_card = logged_in_card if (logged_in_card in self.accounts) else None
         self.selected_card_id = selected_card_id if (selected_card_id in self.CARD_CATALOG) else None
-        self.terminal_id = terminal_id or generate_terminal_id()
+        self.terminal_id = terminal_id or self.generate_terminal_id()
         self.current_account = self.accounts[self.logged_in_card][self.active_type] if self.logged_in_card else None
+        self.pending_action = None
+        self.pending_amount = None
+        self.last_receipt = None
+
+    @staticmethod
+    def generate_terminal_id():
+        return f"EB-ATM-{random.randint(1040, 9899)}"
+
+    @staticmethod
+    def generate_auth_code():
+        chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        return "AUTH-" + "".join(random.choice(chars) for _ in range(5))
 
     @staticmethod
     def _create_predefined_accounts():
@@ -400,15 +403,15 @@ class ATMService:
         for cid in ("local_debit", "local_gold", "intl_platinum", "intl_silver"):
             c = dict(self.CARD_CATALOG[cid])
             c["display_pan"] = c["masked_pan"] if is_logged else c["full_pan"]
-            c["display_account"] = mask_account_number(c["account_number"]) if is_logged else c["account_number"]
+            c["display_account"] = Account.mask_account_number(c["account_number"]) if is_logged else c["account_number"]
             c["is_selected"] = cid == self.selected_card_id
             cards.append(c)
         return cards
 
     def get_detected_card_profile(self):
         card = dict(self.get_active_card_profile())
-        card["masked_holder"] = mask_holder_name(card["holder_name"])
-        card["masked_account"] = mask_account_number(card["account_number"])
+        card["masked_holder"] = Account.mask_holder_name(card["holder_name"])
+        card["masked_account"] = Account.mask_account_number(card["account_number"])
         card["classification"] = "International Card" if card["type"] == "international" else "Local Card"
         if card["type"] == "international":
             card["wd_fee_label"] = "$3.50 (₱203) or 1.75%"
@@ -521,6 +524,9 @@ class ATMService:
         self.selected_card_id = None
         self.current_account = None
         self.active_type = "savings"
+        self.pending_action = None
+        self.pending_amount = None
+        self.last_receipt = None
 
     def select_account_type(self, kind):
         if not self.logged_in_card:
@@ -571,37 +577,31 @@ class ATMService:
             "is_intl": fee_info["card_type"] == "international",
             "total_debited": total_debited,
             "avail_balance": acc.balance,
-            "auth_code": generate_auth_code(),
+            "auth_code": self.generate_auth_code(),
             "ref_id": ref_id,
         }
 
-    def to_session_data(self):
+    def serialize_accounts(self):
         serialized = {}
         for card_num, pair in self.accounts.items():
             serialized[card_num] = {
                 "savings": pair["savings"].to_dict(),
                 "checking": pair["checking"].to_dict(),
             }
-        return {
-            "active_type": self.active_type,
-            "logged_in_card": self.logged_in_card,
-            "selected_card_id": self.selected_card_id,
-            "terminal_id": self.terminal_id,
-            "accounts": serialized,
-        }
+        return serialized
 
     @classmethod
-    def from_session_data(cls, data):
-        if not data or "accounts" not in data:
-            return cls()
+    def deserialize_accounts(cls, accounts_data):
+        if not isinstance(accounts_data, dict):
+            return None
         rebuilt = {}
-        for card_num, pair in data["accounts"].items():
-            if "savings" not in pair or "checking" not in pair:
-                return cls()
+        for card_num, pair in accounts_data.items():
+            if not isinstance(pair, dict) or "savings" not in pair or "checking" not in pair:
+                return None
             s_data = pair["savings"]
             c_data = pair["checking"]
             if "pin" not in s_data or "pin" not in c_data:
-                return cls()
+                return None
             s_txs = [Transaction.from_dict(t) for t in s_data.get("transactions", [])]
             c_txs = [Transaction.from_dict(t) for t in c_data.get("transactions", [])]
             rebuilt[card_num] = {
@@ -609,6 +609,31 @@ class ATMService:
                 "checking": CheckingAccount(c_data["account_number"], c_data["holder_name"], c_data["pin"], c_data["balance"], c_txs),
             }
         if not all(k in rebuilt for k in ("100000248", "200000519", "300000814", "400000932")):
+            return None
+        return rebuilt
+
+    def load_accounts_data(self, accounts_data):
+        rebuilt = self.deserialize_accounts(accounts_data)
+        if rebuilt:
+            self.accounts = rebuilt
+            return True
+        return False
+
+    def to_session_data(self):
+        return {
+            "active_type": self.active_type,
+            "logged_in_card": self.logged_in_card,
+            "selected_card_id": self.selected_card_id,
+            "terminal_id": self.terminal_id,
+            "accounts": self.serialize_accounts(),
+        }
+
+    @classmethod
+    def from_session_data(cls, data):
+        if not data or "accounts" not in data:
+            return cls()
+        rebuilt = cls.deserialize_accounts(data.get("accounts"))
+        if not rebuilt:
             return cls()
         return cls(
             accounts=rebuilt,

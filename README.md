@@ -26,10 +26,14 @@ The **ExpressBank ATM Simulator** is a realistic, single-viewport kiosk Automate
 
 ### Key System Features & Updates
 
-1. **Native Offline-Capable Django HTML-Form Architecture (Defense-Ready)**
+1. **Clean Modular OOP Separation & Native Offline Django Architecture**
+   - **Single Classes File (`atm_app/oop_models.py`):** Holds **all** Python OOP classes and their methods (`ATMTransactionError`, `InvalidAmountError`, `InsufficientFundsError`, `WithdrawalLimitError`, `MaintainingBalanceError`, `Transaction`, `Account`, `SavingsAccount`, `CheckingAccount`, and `ATMService`) in one single source of truth with zero duplicated class definitions anywhere in the repository.
+   - **Separate Operations Files Using `import`:**
+     - `atm_app/operations.py` imports `ATMService` and `ATMTransactionError` from `atm_app/oop_models.py` to execute all backend ATM operations (login, card selection, account switching, cash validation, transaction confirmation, balance inquiry, receipt building, and logout).
+     - `atm_app/views.py` stays thin and readable, handling only Django HTTP requests, signed-cookie sessions, and redirects while delegating operations to `atm_app/operations.py`.
+     - `atm_browser.py` imports the exact same classes from `atm_app/oop_models.py` (`from atm_app.oop_models import Account, ATMService, ATMTransactionError`) to drive the GitHub Pages static preview (`index.html`), keeping `index.html` strictly pure HTML.
    - Running `python manage.py runserver` serves `atm_app/templates/atm/index.html` and `atm_app/static/atm/style.css` completely offline with **zero internet/CDN dependencies** and **zero JavaScript**.
-   - Every user action submits a real Django `<form method="post">` protected with `{% csrf_token %}` across 11 named URL routes in `atm_app/urls.py`, executed by `atm_app/views.py` directly against the Python OOP classes in `atm_app/oop_models.py`.
-   - `atm_project/settings.py` scopes static assets strictly to `atm_app/static/` (never exposing `.py` source files) and stores state in signed HTTP-only session cookies with `DATABASES = {}`.
+   - Every user action submits a real Django `<form method="post">` protected with `{% csrf_token %}` across 11 named URL routes in `atm_app/urls.py`, and `atm_project/settings.py` scopes static assets strictly to `atm_app/static/` with `DATABASES = {}`.
 
 2. **Kiosk Visual Design & Single-Viewport Layout**
    - **Realistic Metallic Black ATM Machine:** Deep dark metallic gradient casing (`linear-gradient(145deg, #1a1a1a, #0d0d0d, #262626)`), recessed screen bezel, and physical bottom hardware modules.
@@ -82,17 +86,19 @@ ATM-Simulator-Project/
 │   └── wsgi.py
 ├── atm_app/
 │   ├── __init__.py
-│   ├── oop_models.py
-│   ├── urls.py
-│   ├── views.py
+│   ├── oop_models.py          # Single file containing ALL OOP classes & methods
+│   ├── operations.py          # Separate ATM operations file importing classes from oop_models.py
+│   ├── urls.py                # 11 named Django URL routes
+│   ├── views.py               # Thin Django HTTP/session controllers calling operations.py
 │   ├── static/
 │   │   └── atm/
 │   │       └── style.css
 │   └── templates/
 │       └── atm/
 │           └── index.html
-├── index.html
-├── style.css
+├── atm_browser.py             # Separate browser UI operations importing from atm_app/oop_models.py
+├── index.html                 # Pure HTML entry point for GitHub Pages static preview
+├── style.css                  # Kiosk stylesheet for static preview
 ├── ExpressBank_ATM_System_Documentation.pdf
 ├── README.md
 ├── .gitignore
@@ -125,7 +131,7 @@ ATM-Simulator-Project/
    Visit `http://127.0.0.1:8000/` in your browser.
 
 ### Option B: Static / GitHub Pages Browser Preview
-- Hosting the `main` branch on **GitHub Pages** (`https://hdalmino0011.github.io/ATM-Simulator-Project/`) executes the mirrored Python OOP logic (`index.html` + `style.css`) directly in the browser for quick online preview.
+- Hosting the `main` branch on **GitHub Pages** (`https://hdalmino0011.github.io/ATM-Simulator-Project/`) loads `index.html` and `atm_browser.py`, which imports the exact same single OOP classes file (`atm_app/oop_models.py`) directly in the browser for quick online preview.
 - For local static preview without Django, run `python3 -m http.server 3000 --bind 0.0.0.0`.
 - **Clean & Safe Public Repository:** Zero TypeScript/JavaScript source files, zero API key / `.env` files, zero unused database files (`db.sqlite3` removed and `DATABASES = {}` configured), and zero temporary media uploads.
 
