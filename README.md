@@ -44,7 +44,7 @@ The **ExpressBank ATM Simulator** is a realistic, single-viewport kiosk Automate
    - **Welcome Carousel:** Displays *"Welcome to ExpressBank ATM"* over a 5-second automatic sliding banner (*"Fast, Secure, and Reliable Transactions"*, *"24/7 Access to Your Funds"*, *"International Card Accepted Here"*, *"Your Security is Our Priority"*), powered by pure CSS keyframes in Django offline mode.
    - **Bottom-Right (`ENTER CARD HERE`):** Triggers card insertion / chip reading and transitions to the **Card Detected** PIN screen.
    - **Bottom-Center (`Select Card`):** Opens a 4-card visual drawer displaying realistic bank cards with fixed network logos (**Card 1: Mastercard**, **Card 2: Visa**, **Card 3: Mastercard**, **Card 4: BancNet**), EMV chip, validity date, card number, cardholder name, and account number — without fee text or Local/International labels on the physical card faces.
-   - **Bottom-Left (`CLAIM RECEIPT`):** Remains disabled (`"No Transaction"`) until a user chooses **Yes** at the receipt prompt. Once clicked, it displays the formatted transaction slip **once** and immediately resets back to disabled (`"No Transaction"`).
+   - **Bottom-Left (`CLAIM RECEIPT`):** Remains disabled (`"No Transaction"`) until a user chooses **Yes** at the receipt prompt. Any unclaimed receipts are stored in a persistent queue (`ATMService.pending_receipts`) and **stay ready in the receipt slot** across subsequent transactions, card switches, ATM exits, and browser reloads until the user explicitly clicks **CLAIM RECEIPT** to claim each queued slip (showing the remaining unclaimed count when multiple receipts are waiting). Once the final unclaimed slip is claimed, the slot resets back to disabled (`"No Transaction"`).
 
 4. **Card Information Visibility & Last-4-Digit Privacy Masking**
    - **Before Login (`Select Card` Drawer):** Full card numbers and account numbers are visible so users can inspect and choose a card. Local vs. International classification is detected internally by the ATM after insertion and is not tied to whether a card displays a Mastercard, Visa, or BancNet logo.
@@ -69,7 +69,7 @@ The **ExpressBank ATM Simulator** is a realistic, single-viewport kiosk Automate
    - Every operation prompts for **Account Type**:
      - **Savings Account:** `₱ 500.00` maintaining balance · `₱ 20,000.00` max withdrawal limit · `₱ 0.00` account fee.
      - **Checking Account:** `₱ 0.00` maintaining balance · `₱ 50,000.00` max withdrawal limit · `₱ 15.00` account fee.
-   - Cash withdrawals display a fee preview (account fee + local bank fee or international withdrawal + 3% FX conversion fee) with comma-formatted Peso currency (`django.contrib.humanize` `|intcomma` + `formatted_*` OOP properties) and ask **"Do you want a receipt?"** (`Yes` / `No`) before finalizing.
+   - Cash deposits and withdrawals automatically format entered amounts with live thousands commas (`Account.format_amount_input()`, e.g., typing `10000`, clicking keypad digits, or choosing a preset displays `10,000`) while preserving invalid strings (`-500`, `abc`) so error validation still triggers properly. Withdrawals display a fee preview (account fee + local bank fee or international withdrawal + 3% FX conversion fee) with comma-formatted Peso currency (`django.contrib.humanize` `|intcomma` + `formatted_*` OOP properties) and ask **"Do you want a receipt?"** (`Yes` / `No`) before finalizing.
    - Strictly rejects empty, non-numeric (`abc`, `nan`, `inf`), zero/negative amounts, limit violations, maintaining balance violations, and overdrafts while preserving the exact balance.
 
 ---
@@ -183,6 +183,7 @@ InvalidAmountError  InsufficientFundsError  WithdrawalLimitError  MaintainingBal
 | + account_type: str (@property)                               |
 | + transactions: list[Transaction] (@property)                 |
 | + verify_pin(input_pin): bool                                 |
+| + format_amount_input(raw_value): str                         |
 | + parse_positive_amount(raw_value, operation_name): float     |
 | + deposit(raw_amount): Transaction                            |
 | + withdraw(raw_amount, extra_fee=0.0): Transaction            |
@@ -226,12 +227,14 @@ InvalidAmountError  InsufficientFundsError  WithdrawalLimitError  MaintainingBal
 | + logged_in_card: str                                         |
 | + selected_card_id: str                                       |
 | + current_account: Account                                    |
+| + pending_receipts: list[dict]                                |
 +---------------------------------------------------------------+
 | + login(raw_acc, raw_pin, card_id=None): Account              |
 | + select_account_type(kind): Account                          |
 | + compute_network_fees(amount, card_id=None): dict            |
 | + perform_deposit(raw_amount): Transaction                    |
 | + perform_withdrawal(raw_amount): Transaction                 |
+| + add_receipt(receipt) / claim_next_receipt(): dict           |
 +---------------------------------------------------------------+
 ```
 
@@ -241,7 +244,7 @@ InvalidAmountError  InsufficientFundsError  WithdrawalLimitError  MaintainingBal
 
 | Case ID | Test Type | Scenario | User Input | Expected Result | Actual Result | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **TC-01** | Normal Operation & One-Time Receipt | Login to `100000248` (`248159`), select `Savings Account`, deposit `₱ 2,500.00`, withdraw `₱ 1,500.00` with Receipt = `Yes`, then click `CLAIM RECEIPT` | Deposit: `2500`<br>Withdraw: `1500`<br>Receipt: `Yes` | Balance updates to `₱ 16,000.00` (`₱ 0.00` fee); `CLAIM RECEIPT` opens receipt once and immediately resets to disabled `"No Transaction"`. | Balance is `₱ 16,000.00`; receipt dispenses once and button disables. | **PASS** |
+| **TC-01** | Normal Operation, Live Commas & Persistent Receipts | Login to `100000248` (`248159`), select `Savings Account`, enter `2500` (displays `2,500`) to deposit, then withdraw `1500` (`1,500`) with Receipt = `Yes`, perform another transaction without claiming, then click `CLAIM RECEIPT` | Deposit: `2500`<br>Withdraw: `1500`<br>Receipt: `Yes` | Amount field formats live with commas (`2,500`, `1,500`); balance updates to `₱ 16,000.00` (`₱ 0.00` fee); `CLAIM RECEIPT` stays ready across subsequent transactions/exits until clicked and claimed, then resets to disabled `"No Transaction"` once all queued slips are claimed. | Commas format live; balance is `₱ 16,000.00`; unclaimed receipt stays ready until clicked and claimed. | **PASS** |
 | **TC-02** | Strict PIN Length & Value | Attempt login to 6-digit PIN account `100000248` (`248159`) with 4 digits (`2481`) or 7 digits (`2481590`), and 4-digit PIN account `200000519` (`5194`) with `519` or `519400` | Shorter, longer, or cross-account PINs | `verify_pin()` & `login()` strictly reject login with error message; only exact assigned PIN succeeds. | All shorter, longer, and mismatched PINs rejected; exact assigned PINs logged in. | **PASS** |
 | **TC-03** | Invalid Amount & Non-Numeric Input | Enter `-500`, `0`, `abc`, `nan`, or `inf` in Deposit/Withdraw | Amount: `-500`, `abc`, `nan` | Raises `InvalidAmountError`; balance remains unchanged. | Error banner displayed; balance preserved. | **PASS** |
 | **TC-04** | Business Rule (Maintaining Balance) | Attempt to withdraw `₱ 14,800.00` from `Savings Account` (`₱ 15,000.00` balance), dropping below `₱ 500.00` | Withdraw: `14800` | Raises `MaintainingBalanceError`; preserves `₱ 15,000.00` balance. | Rejected with maintaining balance error; balance stays `₱ 15,000.00`. | **PASS** |
@@ -253,5 +256,5 @@ InvalidAmountError  InsufficientFundsError  WithdrawalLimitError  MaintainingBal
 ## 8. Known Persistence & Data Reset Limitations (Part IV)
 
 - Per **Part IV (Django Integration and Development Rules)**, a relational database is **not required**.
-- Account balances and session transactions are persisted in **Django signed cookie sessions** (`request.session`) and browser **JSON Local Storage** (`expressbank_kiosk_atm_v9`).
+- Account balances, session transactions, and unclaimed receipt queues are persisted in **Django signed cookie sessions** (`request.session`) and browser **JSON Local Storage** (`expressbank_kiosk_atm_v9` and `expressbank_kiosk_receipts_v9`).
 - Clearing browser site data/cookies resets all four predefined accounts (`100000248`, `200000519`, `300000814`, and `400000932`) back to their initial starting balances and PINs.

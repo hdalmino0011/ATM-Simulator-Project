@@ -1,4 +1,4 @@
-from .oop_models import ATMService, ATMTransactionError
+from .oop_models import Account, ATMService, ATMTransactionError
 
 
 def load_atm_service(raw_state):
@@ -18,7 +18,7 @@ def build_dashboard_context(service, session_data):
     detected_card = service.get_detected_card_profile()
     pending_action = session_data.get("pending_action", "withdraw")
     pending_amount = session_data.get("pending_amount", 0.0)
-    cash_input_value = session_data.get("cash_input_value", "")
+    cash_input_value = Account.format_amount_input(session_data.get("cash_input_value", ""))
     inquiry = service.current_account.inquire_balance() if service.current_account else None
 
     preview_amount = 0.0
@@ -80,7 +80,8 @@ def build_dashboard_context(service, session_data):
         "error_message": session_data.get("error_message"),
         "success_message": session_data.get("success_message"),
         "show_card_modal": session_data.get("show_card_modal", False),
-        "has_receipt": bool(session_data.get("has_receipt")),
+        "has_receipt": service.has_unclaimed_receipts(),
+        "unclaimed_receipt_count": service.unclaimed_receipt_count(),
         "claimed_receipt": session_data.get("claimed_receipt"),
         "selected_card_status": selected_card_status,
         "card_slot_status": card_slot_status,
@@ -167,6 +168,8 @@ def execute_transaction_confirmation(service, action_name, pending_amount, wants
                 if wants_receipt
                 else None
             )
+            if receipt:
+                service.add_receipt(receipt)
             hint = (
                 "Receipt ready at bottom-left CLAIM RECEIPT slot. Perform another transaction?"
                 if wants_receipt
@@ -188,6 +191,8 @@ def execute_transaction_confirmation(service, action_name, pending_amount, wants
                 if wants_receipt
                 else None
             )
+            if receipt:
+                service.add_receipt(receipt)
             hint = (
                 "Receipt ready at bottom-left CLAIM RECEIPT slot. Perform another transaction?"
                 if wants_receipt
@@ -210,6 +215,7 @@ def execute_transaction_confirmation(service, action_name, pending_amount, wants
                 receipt = service.build_receipt(
                     "Balance Inquiry", "inquire", 0.0, fee_info, f"INQ-{acc.account_number[-3:]}"
                 )
+                service.add_receipt(receipt)
                 note = "Receipt ready at bottom-left CLAIM RECEIPT slot"
             else:
                 receipt = None

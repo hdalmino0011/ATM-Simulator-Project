@@ -6,10 +6,15 @@ except ImportError:
     from oop_models import Account, ATMService, ATMTransactionError
 
 STORAGE_KEY = "expressbank_kiosk_atm_v9"
+RECEIPTS_STORAGE_KEY = "expressbank_kiosk_receipts_v9"
 
 
 def save_storage(svc):
     window.localStorage.setItem(STORAGE_KEY, json.dumps(svc.serialize_accounts()))
+
+
+def save_receipts_storage(svc):
+    window.localStorage.setItem(RECEIPTS_STORAGE_KEY, json.dumps(svc.pending_receipts))
 
 
 def load_storage(svc):
@@ -24,8 +29,22 @@ def load_storage(svc):
     save_storage(svc)
 
 
+def load_receipts_storage(svc):
+    raw = window.localStorage.getItem(RECEIPTS_STORAGE_KEY)
+    if raw:
+        try:
+            items = json.loads(raw)
+            if isinstance(items, list):
+                svc.pending_receipts = [dict(r) for r in items if isinstance(r, dict)]
+                return
+        except Exception:
+            pass
+    svc.pending_receipts = []
+
+
 service = ATMService()
 load_storage(service)
+load_receipts_storage(service)
 document["fascia-terminal-label"].text = f"Terminal {service.terminal_id} · 24/7 Self-Service"
 current_slide = 0
 
@@ -93,15 +112,19 @@ def run_with_loading(title, subtitle, delay_ms, next_fn, keep_header=True):
     timer.set_timeout(next_fn, delay_ms)
 
 
-def set_receipt_hardware_state(ready):
+def sync_receipt_hardware_state():
     btn = document["btn-claim-receipt"]
     housing = document["receipt-slot-housing"]
     status = document["receipt-slot-status"]
-    if ready:
+    count = service.unclaimed_receipt_count()
+    if count > 0:
         btn.disabled = False
         btn.class_name = "btn-hardware-metal receipt-active"
         housing.class_name = "slot-housing receipt-slot-ready"
-        status.text = "Receipt Ready — Click to Claim"
+        if count == 1:
+            status.text = "Receipt Ready — Click to Claim"
+        else:
+            status.text = f"{count} Receipts Ready — Click to Claim"
     else:
         btn.disabled = True
         btn.class_name = "btn-hardware-metal"
@@ -228,6 +251,7 @@ def on_pick_card(btn):
     service.selected_card_id = cid
     detected = service.get_detected_card_profile()
     update_card_hardware_labels()
+    sync_receipt_hardware_state()
     close_card_selector()
 
     document["det-card-title"].text = detected["title"]
@@ -318,7 +342,7 @@ def trigger_thankyou_and_exit(_ev=None):
     def back_to_welcome():
         service.logout()
         document["input-tx-amount"].value = ""
-        set_receipt_hardware_state(False)
+        sync_receipt_hardware_state()
         update_card_hardware_labels()
         show_screen("screen-welcome", show_header=False)
 
@@ -400,8 +424,10 @@ def on_confirm_cash(_ev):
 
 
 def populate_receipt(tx_type_label, action_name, amount, fee_info, ref_id):
-    service.last_receipt = service.build_receipt(tx_type_label, action_name, amount, fee_info, ref_id)
-    set_receipt_hardware_state(True)
+    receipt = service.build_receipt(tx_type_label, action_name, amount, fee_info, ref_id)
+    service.add_receipt(receipt)
+    save_receipts_storage(service)
+    sync_receipt_hardware_state()
 
 
 def finalize_transaction(wants_receipt):
@@ -460,11 +486,11 @@ def finalize_transaction(wants_receipt):
 
 
 def open_receipt_modal(_ev):
-    rec = service.last_receipt
+    rec = service.claim_next_receipt()
+    save_receipts_storage(service)
+    sync_receipt_hardware_state()
     if not rec:
         return
-    service.last_receipt = None
-    set_receipt_hardware_state(False)
     document["rec-terminal-id"].text = rec["terminal_id"]
     document["rec-datetime"].text = rec["datetime"]
     document["rec-card-pan"].text = rec["card_pan"]
@@ -556,9 +582,41 @@ document["btn-choose-savings"].bind("click", lambda _e: on_choose_account_type("
 document["btn-choose-checking"].bind("click", lambda _e: on_choose_account_type("checking"))
 document["btn-cancel-acct-type"].bind("click", lambda _e: show_screen("screen-menu", show_header=True))
 
+def on_amount_input(_ev=None):
+    el = document["input-tx-amount"]
+    raw = el.value
+    formatted = Account.format_amount_input(raw)
+    if formatted != raw:
+        try:
+            caret = el.selectionStart
+        except Exception:
+            caret = None
+        el.value = formatted
+        if caret is not None:
+            non_commas = len(raw[:caret].replace(",", ""))
+            new_pos = 0
+            seen = 0
+            while new_pos < len(formatted) and seen < non_commas:
+                if formatted[new_pos] != ",":
+                    seen += 1
+                new_pos += 1
+            try:
+                el.setSelectionRange(new_pos, new_pos)
+            except Exception:
+                pass
+    update_cash_fee_preview()
+
+
+def on_amount_keydown(ev):
+    if getattr(ev, "key", "") == "Enter" or getattr(ev, "keyCode", 0) == 13:
+        ev.preventDefault()
+        on_confirm_cash(ev)
+
+
 document["btn-back-from-cash"].bind("click", lambda _e: show_screen("screen-menu", show_header=True))
 document["btn-confirm-cash"].bind("click", on_confirm_cash)
-document["input-tx-amount"].bind("input", update_cash_fee_preview)
+document["input-tx-amount"].bind("input", on_amount_input)
+document["input-tx-amount"].bind("keydown", on_amount_keydown)
 
 document["btn-receipt-yes"].bind("click", lambda _e: finalize_transaction(True))
 document["btn-receipt-no"].bind("click", lambda _e: finalize_transaction(False))
@@ -576,7 +634,7 @@ for nbtn in document.select(".btn-another-no"):
 for qbtn in document.select(".quick-amt"):
     def bind_q(b):
         def h(_ev):
-            document["input-tx-amount"].value = b.attrs["data-amt"]
+            document["input-tx-amount"].value = Account.format_amount_input(b.attrs["data-amt"])
             update_cash_fee_preview()
         b.bind("click", h)
     bind_q(qbtn)
@@ -585,7 +643,7 @@ for kbtn in document.select(".num-key"):
     def bind_k(b):
         def h(_ev):
             cur = document["input-tx-amount"].value
-            document["input-tx-amount"].value = cur + b.attrs["data-key"]
+            document["input-tx-amount"].value = Account.format_amount_input(cur + b.attrs["data-key"])
             update_cash_fee_preview()
         b.bind("click", h)
     bind_k(kbtn)
@@ -597,3 +655,4 @@ def clear_tx_amount(_ev):
 
 
 document["key-clear"].bind("click", clear_tx_amount)
+sync_receipt_hardware_state()

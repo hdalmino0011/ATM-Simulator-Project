@@ -622,12 +622,12 @@
 
       <div class="hardware-corner-left">
         <div class="hardware-module">
-          <div class="slot-housing{% if has_receipt %} receipt-ready{% endif %}">
+          <div class="slot-housing{% if has_receipt %} receipt-slot-ready{% endif %}">
             <div class="slot-slit"></div>
           </div>
           <form method="post" action="{% url 'claim_receipt' %}">
             {% csrf_token %}
-            <button type="submit" class="btn-hardware-metal{% if has_receipt %} receipt-ready{% endif %}" {% if not has_receipt %}disabled{% endif %}>
+            <button type="submit" class="btn-hardware-metal{% if has_receipt %} receipt-active{% endif %}" {% if not has_receipt %}disabled{% endif %}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 3 2 3-2 3 2 3-2V4a2 2 0 0 0-2-2z"></path>
                 <line x1="8" y1="8" x2="16" y2="8"></line>
@@ -636,7 +636,7 @@
               CLAIM RECEIPT
             </button>
           </form>
-          <span class="hardware-subtext">{% if has_receipt %}Receipt Ready{% else %}No Transaction{% endif %}</span>
+          <span class="hardware-subtext">{% if unclaimed_receipt_count > 1 %}{{ unclaimed_receipt_count }} Receipts Ready — Click to Claim{% elif has_receipt %}Receipt Ready — Click to Claim{% else %}No Transaction{% endif %}</span>
         </div>
       </div>
 

@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect
+from .oop_models import Account
 from .operations import (
     load_atm_service,
     dump_atm_service,
@@ -44,7 +45,6 @@ def atm_dashboard(request):
         "error_message": request.session.pop("error_message", None),
         "success_message": request.session.pop("success_message", None),
         "show_card_modal": request.session.get("show_card_modal", False),
-        "has_receipt": bool(request.session.get("last_receipt")),
         "claimed_receipt": request.session.pop("claimed_receipt", None),
     }
     context = build_dashboard_context(service, session_snapshot)
@@ -132,7 +132,7 @@ def select_account_view(request):
 def _handle_cash_submission(request, action_name):
     preset = request.POST.get("preset_amount", "").strip()
     if preset:
-        request.session["cash_input_value"] = preset
+        request.session["cash_input_value"] = Account.format_amount_input(preset)
         request.session["screen"] = "cash"
         request.session.modified = True
         return redirect("atm_dashboard")
@@ -175,8 +175,6 @@ def confirm_transaction_view(request):
         )
         if result["ok"]:
             _save_service(request, service)
-            if result.get("receipt"):
-                request.session["last_receipt"] = result["receipt"]
             if "completed_hint" in result:
                 request.session["completed_hint"] = result["completed_hint"]
             if "success_message" in result:
@@ -202,8 +200,10 @@ def balance_inquiry_view(request):
 
 def claim_receipt_view(request):
     if request.method == "POST":
-        receipt = request.session.pop("last_receipt", None)
+        service = _load_service(request)
+        receipt = service.claim_next_receipt()
         if receipt:
+            _save_service(request, service)
             request.session["claimed_receipt"] = receipt
         request.session.modified = True
     return redirect("atm_dashboard")
@@ -214,7 +214,6 @@ def logout_view(request):
         service = _load_service(request)
         execute_logout(service)
         _save_service(request, service)
-        request.session.pop("last_receipt", None)
         request.session.pop("claimed_receipt", None)
         request.session["show_card_modal"] = False
         request.session["screen"] = "welcome"

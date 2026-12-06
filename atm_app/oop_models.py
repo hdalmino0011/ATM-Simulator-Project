@@ -153,6 +153,26 @@ class Account:
         return entered.isdigit() and entered == self._pin
 
     @staticmethod
+    def format_amount_input(raw_value):
+        if raw_value is None:
+            return ""
+        text = str(raw_value)
+        if text == "":
+            return ""
+        cleaned = text.replace(",", "")
+        if cleaned.count(".") > 1:
+            return text
+        if "." in cleaned:
+            int_part, dec_part = cleaned.split(".", 1)
+            if (int_part == "" or int_part.isdigit()) and (dec_part == "" or dec_part.isdigit()):
+                formatted_int = f"{int(int_part):,}" if int_part != "" else ""
+                return f"{formatted_int}.{dec_part}"
+            return text
+        if cleaned.isdigit():
+            return f"{int(cleaned):,}"
+        return text
+
+    @staticmethod
     def parse_positive_amount(raw_value, operation_name="Transaction"):
         if raw_value is None or str(raw_value).strip() == "":
             raise InvalidAmountError(f"{operation_name} rejected: Please enter an amount.")
@@ -359,7 +379,7 @@ class ATMService:
         },
     }
 
-    def __init__(self, accounts=None, active_type="savings", logged_in_card=None, selected_card_id=None, terminal_id=None):
+    def __init__(self, accounts=None, active_type="savings", logged_in_card=None, selected_card_id=None, terminal_id=None, pending_receipts=None):
         self.accounts = accounts if accounts else self._create_predefined_accounts()
         self.active_type = active_type if active_type in ("savings", "checking") else "savings"
         self.logged_in_card = logged_in_card if (logged_in_card in self.accounts) else None
@@ -368,7 +388,26 @@ class ATMService:
         self.current_account = self.accounts[self.logged_in_card][self.active_type] if self.logged_in_card else None
         self.pending_action = None
         self.pending_amount = None
-        self.last_receipt = None
+        self.pending_receipts = [dict(r) for r in pending_receipts if isinstance(r, dict)] if isinstance(pending_receipts, list) else []
+
+    @property
+    def last_receipt(self):
+        return self.pending_receipts[0] if self.pending_receipts else None
+
+    def add_receipt(self, receipt):
+        if isinstance(receipt, dict):
+            self.pending_receipts.append(dict(receipt))
+
+    def claim_next_receipt(self):
+        if not self.pending_receipts:
+            return None
+        return self.pending_receipts.pop(0)
+
+    def has_unclaimed_receipts(self):
+        return len(self.pending_receipts) > 0
+
+    def unclaimed_receipt_count(self):
+        return len(self.pending_receipts)
 
     @staticmethod
     def generate_terminal_id():
@@ -542,7 +581,6 @@ class ATMService:
         self.active_type = "savings"
         self.pending_action = None
         self.pending_amount = None
-        self.last_receipt = None
 
     def select_account_type(self, kind):
         if not self.logged_in_card:
@@ -642,6 +680,7 @@ class ATMService:
             "selected_card_id": self.selected_card_id,
             "terminal_id": self.terminal_id,
             "accounts": self.serialize_accounts(),
+            "pending_receipts": list(self.pending_receipts),
         }
 
     @classmethod
@@ -657,4 +696,5 @@ class ATMService:
             logged_in_card=data.get("logged_in_card"),
             selected_card_id=data.get("selected_card_id"),
             terminal_id=data.get("terminal_id"),
-        )   
+            pending_receipts=data.get("pending_receipts"),
+        )
