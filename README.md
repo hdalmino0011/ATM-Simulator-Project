@@ -69,7 +69,7 @@ The **ExpressBank ATM Simulator** is a realistic, single-viewport kiosk Automate
    - Every operation prompts for **Account Type**:
      - **Savings Account:** `₱ 500.00` maintaining balance · `₱ 20,000.00` max withdrawal limit · `₱ 0.00` account fee.
      - **Checking Account:** `₱ 0.00` maintaining balance · `₱ 50,000.00` max withdrawal limit · `₱ 15.00` account fee.
-   - Cash withdrawals display a fee preview (account fee + local bank fee or international withdrawal + 3% FX conversion fee) and ask **"Do you want a receipt?"** (`Yes` / `No`) before finalizing.
+   - Cash withdrawals display a fee preview (account fee + local bank fee or international withdrawal + 3% FX conversion fee) with comma-formatted Peso currency (`django.contrib.humanize` `|intcomma` + `formatted_*` OOP properties) and ask **"Do you want a receipt?"** (`Yes` / `No`) before finalizing.
    - Strictly rejects empty, non-numeric (`abc`, `nan`, `inf`), zero/negative amounts, limit violations, maintaining balance violations, and overdrafts while preserving the exact balance.
 
 ---
@@ -78,7 +78,9 @@ The **ExpressBank ATM Simulator** is a realistic, single-viewport kiosk Automate
 
 ```text
 ATM-Simulator-Project/
+├── .nojekyll                  # Disables GitHub Pages Jekyll filtering so atm_app/__init__.py loads
 ├── manage.py
+├── requirements.txt           # Python deployment dependencies (Django, Gunicorn, WhiteNoise)
 ├── atm_project/
 │   ├── __init__.py
 │   ├── settings.py
@@ -131,7 +133,7 @@ ATM-Simulator-Project/
    Visit `http://127.0.0.1:8000/` in your browser.
 
 ### Option B: Static / GitHub Pages Browser Preview
-- Hosting the `main` branch on **GitHub Pages** (`https://hdalmino0011.github.io/ATM-Simulator-Project/`) loads `index.html` and `atm_browser.py`, which imports the exact same single OOP classes file (`atm_app/oop_models.py`) directly in the browser for quick online preview.
+- Hosting the `main` branch on **GitHub Pages** (`https://hdalmino0011.github.io/ATM-Simulator-Project/`) loads `index.html` and `atm_browser.py`, which imports the exact same single OOP classes file (`atm_app/oop_models.py`) directly in the browser. A root `.nojekyll` file plus `brython({debug: 1, pythonpath: ['./', './atm_app']})` ensures GitHub Pages serves `atm_app/__init__.py` and resolves `oop_models.py` reliably without Jekyll 404 errors.
 - For local static preview without Django, run `python3 -m http.server 3000 --bind 0.0.0.0`.
 - **Clean & Safe Public Repository:** Zero TypeScript/JavaScript source files, zero API key / `.env` files, zero unused database files (`db.sqlite3` removed and `DATABASES = {}` configured), and zero temporary media uploads.
 

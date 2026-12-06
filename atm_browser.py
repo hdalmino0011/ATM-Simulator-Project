@@ -1,6 +1,9 @@
 from browser import document, html, window, timer
 import json
-from atm_app.oop_models import Account, ATMService, ATMTransactionError
+try:
+    from atm_app.oop_models import Account, ATMService, ATMTransactionError
+except ImportError:
+    from oop_models import Account, ATMService, ATMTransactionError
 
 STORAGE_KEY = "expressbank_kiosk_atm_v9"
 
