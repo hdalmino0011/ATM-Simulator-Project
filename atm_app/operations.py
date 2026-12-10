@@ -138,11 +138,17 @@ def execute_cash_validation(service, action_name, raw_amount):
         amount, fee_info = service.validate_cash_action(action_name, raw_amount)
         acc = service.current_account
         total_debit = round(amount + fee_info["total_fee"], 2) if action_name == "withdraw" else amount
-        op_label = "Withdrawal" if action_name == "withdraw" else "Deposit"
-        summary = (
-            f"{op_label} of ₱ {amount:,.2f} from {acc.account_type} "
-            f"(Total Fees: ₱ {fee_info['total_fee']:,.2f} · Total Debit: ₱ {total_debit:,.2f})."
-        )
+        bills = Account.format_bill_breakdown(amount)
+        if action_name == "withdraw":
+            summary = (
+                f"Withdrawal of ₱ {amount:,.2f} from {acc.account_type} "
+                f"(Bills: {bills} · Total Fees: ₱ {fee_info['total_fee']:,.2f} · Total Debit: ₱ {total_debit:,.2f})."
+            )
+        else:
+            summary = (
+                f"Deposit of ₱ {amount:,.2f} into {acc.account_type} "
+                f"(Bills: {bills} · Total Fees: ₱ 0.00)."
+            )
         return {
             "ok": True,
             "screen": "receipt_prompt",

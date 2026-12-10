@@ -412,11 +412,17 @@ def on_confirm_cash(_ev):
         amount, fee_info = service.validate_cash_action(service.pending_action, raw_amt)
         service.pending_amount = amount
         total_debit = round(amount + fee_info["total_fee"], 2) if service.pending_action == "withdraw" else amount
-        op_label = "Withdrawal" if service.pending_action == "withdraw" else "Deposit"
-        document["receipt-prompt-summary"].text = (
-            f"{op_label} of {fmt_php(amount)} from {acc.account_type} "
-            f"(Total Fees: {fmt_php(fee_info['total_fee'])} · Total Debit: {fmt_php(total_debit)})."
-        )
+        bills = Account.format_bill_breakdown(amount)
+        if service.pending_action == "withdraw":
+            document["receipt-prompt-summary"].text = (
+                f"Withdrawal of {fmt_php(amount)} from {acc.account_type} "
+                f"(Bills: {bills} · Total Fees: {fmt_php(fee_info['total_fee'])} · Total Debit: {fmt_php(total_debit)})."
+            )
+        else:
+            document["receipt-prompt-summary"].text = (
+                f"Deposit of {fmt_php(amount)} into {acc.account_type} "
+                f"(Bills: {bills} · Total Fees: {fmt_php(0.0)})."
+            )
         show_screen("screen-receipt-prompt", show_header=True)
     except ATMTransactionError as exc:
         document["cash-error"].class_name = "feedback-banner error"

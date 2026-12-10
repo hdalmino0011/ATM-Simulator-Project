@@ -309,10 +309,12 @@
               <div>
                 <div class="form-group">
                   <label class="form-label" for="input-tx-amount">Amount (PHP)</label>
-                  <input id="input-tx-amount" type="text" class="form-input atm-amount-display" placeholder="0.00" value="" />
+                  <input id="input-tx-amount" type="text" class="form-input atm-amount-display" placeholder="0" value="" />
+                  <p class="form-hint">Accepted bills: ₱100, ₱500, and ₱1,000 only (multiples of ₱100).</p>
                 </div>
 
                 <div class="quick-cash-row">
+                  <button type="button" class="quick-cash-chip quick-amt" data-amt="100">₱ 100</button>
                   <button type="button" class="quick-cash-chip quick-amt" data-amt="500">₱ 500</button>
                   <button type="button" class="quick-cash-chip quick-amt" data-amt="1000">₱ 1,000</button>
                   <button type="button" class="quick-cash-chip quick-amt" data-amt="2000">₱ 2,000</button>

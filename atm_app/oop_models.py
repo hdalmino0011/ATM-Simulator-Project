@@ -95,6 +95,8 @@ class Account:
     MAINTAINING_BALANCE = 0.00
     WITHDRAWAL_LIMIT = 25000.00
     WITHDRAWAL_FEE = 0.00
+    ALLOWED_DENOMINATIONS = (1000, 500, 100)
+    MIN_DENOMINATION = 100
 
     def __init__(self, account_number, holder_name, pin, starting_balance, account_type="Standard Account", transactions=None):
         self._account_number = str(account_number).strip()
@@ -183,7 +185,28 @@ class Account:
             raise InvalidAmountError(f"{operation_name} rejected: '{raw_value}' is not a valid numeric amount.")
         if amount != amount or amount == float("inf") or amount == float("-inf") or amount <= 0:
             raise InvalidAmountError(f"{operation_name} rejected: Amount must be greater than PHP 0.00.")
-        return round(amount, 2)
+        whole_amount = int(amount)
+        if amount != whole_amount or whole_amount % Account.MIN_DENOMINATION != 0:
+            raise InvalidAmountError(
+                f"{operation_name} rejected: Only multiples of PHP 100 (PHP 100, PHP 500, and PHP 1,000 bills) are accepted."
+            )
+        return float(whole_amount)
+
+    @staticmethod
+    def get_bill_breakdown(amount):
+        remaining = int(round(float(amount)))
+        breakdown = {}
+        for denom in Account.ALLOWED_DENOMINATIONS:
+            count = remaining // denom
+            if count > 0:
+                breakdown[denom] = count
+                remaining -= count * denom
+        return breakdown
+
+    @staticmethod
+    def format_bill_breakdown(amount):
+        parts = [f"{cnt} x ₱{denom:,}" for denom, cnt in Account.get_bill_breakdown(amount).items()]
+        return ", ".join(parts)
 
     def _record_transaction(self, tx_type, amount, fee=0.0):
         tx_num = len(self._transactions) + 1001
@@ -211,7 +234,8 @@ class Account:
         return self._record_transaction("Withdrawal", amount, total_fee)
 
     def get_max_withdrawable(self):
-        return self._balance
+        avail = max(0.0, self._balance)
+        return float((int(avail) // self.MIN_DENOMINATION) * self.MIN_DENOMINATION)
 
     def inquire_balance(self):
         return {
@@ -246,7 +270,8 @@ class SavingsAccount(Account):
 
     def get_max_withdrawable(self):
         avail = max(0.0, round(self._balance - self.MAINTAINING_BALANCE, 2))
-        return min(avail, self.WITHDRAWAL_LIMIT)
+        raw = min(avail, self.WITHDRAWAL_LIMIT)
+        return float((int(raw) // self.MIN_DENOMINATION) * self.MIN_DENOMINATION)
 
     def validate_withdrawal(self, raw_amount, extra_fee=0.0):
         amount = self.parse_positive_amount(raw_amount, "Withdrawal")
@@ -284,7 +309,8 @@ class CheckingAccount(Account):
     def get_max_withdrawable(self):
         if self._balance <= self.WITHDRAWAL_FEE:
             return 0.0
-        return min(round(self._balance - self.WITHDRAWAL_FEE, 2), self.WITHDRAWAL_LIMIT)
+        raw = min(round(self._balance - self.WITHDRAWAL_FEE, 2), self.WITHDRAWAL_LIMIT)
+        return float((int(raw) // self.MIN_DENOMINATION) * self.MIN_DENOMINATION)
 
     def validate_withdrawal(self, raw_amount, extra_fee=0.0):
         amount = self.parse_positive_amount(raw_amount, "Withdrawal")

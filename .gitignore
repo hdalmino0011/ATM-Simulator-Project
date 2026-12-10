@@ -9,3 +9,5 @@ bun.lock
 .DS_Store
 *.log
 .env*
+public/assets/
+

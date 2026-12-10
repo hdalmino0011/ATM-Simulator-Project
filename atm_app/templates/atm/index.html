@@ -369,7 +369,8 @@
                   {% csrf_token %}
                   <div class="form-group">
                     <label class="form-label" for="input-tx-amount">Amount (PHP)</label>
-                    <input id="input-tx-amount" name="amount" type="text" class="form-input atm-amount-display" placeholder="0.00" value="{{ cash_input_value }}" autocomplete="off" autofocus />
+                    <input id="input-tx-amount" name="amount" type="text" class="form-input atm-amount-display" placeholder="0" value="{{ cash_input_value }}" autocomplete="off" autofocus />
+                    <p class="form-hint">Accepted bills: ₱100, ₱500, and ₱1,000 only (multiples of ₱100).</p>
                   </div>
                   <button type="submit" class="btn-screen-primary" style="width: 100%; margin-bottom: 0.75rem;">
                     Confirm Transaction
@@ -379,6 +380,7 @@
                 <form method="post" action="{% if pending_action == 'deposit' %}{% url 'deposit' %}{% else %}{% url 'withdraw' %}{% endif %}">
                   {% csrf_token %}
                   <div class="quick-cash-row">
+                    <button type="submit" name="preset_amount" value="100" class="quick-cash-chip">₱ 100</button>
                     <button type="submit" name="preset_amount" value="500" class="quick-cash-chip">₱ 500</button>
                     <button type="submit" name="preset_amount" value="1000" class="quick-cash-chip">₱ 1,000</button>
                     <button type="submit" name="preset_amount" value="2000" class="quick-cash-chip">₱ 2,000</button>
